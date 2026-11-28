@@ -1,4 +1,4 @@
-package com.example.ecomonitorapp.ui.screens.support
+package com.example.ecomonitorapp.ui.screens.map
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

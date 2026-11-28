@@ -27,7 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ecomonitorapp.models.CityRepository
-import com.example.ecomonitorapp.ui.screens.support.CityDropdown
+import com.example.ecomonitorapp.ui.screens.map.CityDropdown
 import com.example.ecomonitorapp.ui.viewmodels.auth.AuthViewModel
 
 @Composable

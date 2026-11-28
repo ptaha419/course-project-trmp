@@ -60,7 +60,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,12 +73,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ecomonitorapp.data.managers.GeoLocationManager
 import com.example.ecomonitorapp.data.mappers.toPriority
-import com.example.ecomonitorapp.models.Report
 import com.example.ecomonitorapp.models.ReportStatus
-import com.example.ecomonitorapp.models.ViolationCard
 import com.example.ecomonitorapp.models.ViolationType
-import com.example.ecomonitorapp.ui.screens.support.LocationSourceDialog
-import com.example.ecomonitorapp.ui.screens.support.MapPickerDialog
+import com.example.ecomonitorapp.ui.screens.map.LocationSourceDialog
+import com.example.ecomonitorapp.ui.screens.map.MapPickerDialog
 import com.example.ecomonitorapp.ui.viewmodels.reports.LocationPickerMode
 import com.example.ecomonitorapp.ui.viewmodels.reports.ReportState
 import com.example.ecomonitorapp.ui.viewmodels.reports.ReportViewModel
@@ -90,11 +87,8 @@ import kotlinx.datetime.toInstant
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
-import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,6 +110,10 @@ fun ReportScreen(
             openReportId != null -> vm.loadReport(openReportId)
             openDraftId != null -> vm.loadDraft(openDraftId)
         }
+    }
+
+    LaunchedEffect(userCity) {
+        if (userCity.isNotEmpty()) vm.onCityChange(userCity)
     }
 
     // сброс состояния при выходе
@@ -156,7 +154,6 @@ fun ReportScreen(
     }
 }
 
-
 private fun copyPhotoToInternal(context: Context, uri: Uri): String? =
     try {
         val dir = File(context.filesDir, "report_photos").apply { mkdirs() }
@@ -175,6 +172,7 @@ private fun copyPhotoToInternal(context: Context, uri: Uri): String? =
 @Composable
 private fun ReportForm(
     vm: ReportViewModel,
+    userCity: String = "",
     onOpenCard: (Long) -> Unit = {},
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,

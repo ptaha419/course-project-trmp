@@ -103,6 +103,10 @@ class ReportViewModel(
         _formFlow.update { it.copy(geoLoc = value) }
     }
 
+    fun onCityChange(value: String) {
+        _formFlow.update { it.copy(city = value) }
+    }
+
     fun onPhotoChange(uri: String?) {
         _formFlow.update { it.copy(photo = uri) }
     }

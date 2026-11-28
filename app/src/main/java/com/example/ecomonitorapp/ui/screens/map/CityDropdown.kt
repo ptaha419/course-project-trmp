@@ -1,4 +1,4 @@
-package com.example.ecomonitorapp.ui.screens.support
+package com.example.ecomonitorapp.ui.screens.map
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.ecomonitorapp.models.City
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

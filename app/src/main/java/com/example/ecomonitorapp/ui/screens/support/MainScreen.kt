@@ -61,7 +61,7 @@ import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.data.repositories.UserRepository
 import com.example.ecomonitorapp.models.UserRole
 import com.example.ecomonitorapp.ui.screens.HomeScreen
-import com.example.ecomonitorapp.ui.screens.MapScreen
+import com.example.ecomonitorapp.ui.screens.map.MapScreen
 import com.example.ecomonitorapp.ui.screens.account.AccountScreen
 import com.example.ecomonitorapp.ui.screens.account.EditAccountScreen
 import com.example.ecomonitorapp.ui.screens.reports.AllReportsScreen
@@ -342,16 +342,28 @@ fun MainScreen(
                     )
                 ) { entry ->
                     val vm: ReportViewModel = viewModel(factory = ReportViewModel.factory(LocalContext.current))
+                    val accountVm: AccountViewModel = viewModel(
+                        factory = AccountViewModel.factory(LocalContext.current.applicationContext)
+                    )
+                    val userId = userRepository.getCurrentUserId()
+                    LaunchedEffect(userId) {
+                        if (userId != -1L) accountVm.loadUser(userId)
+                    }
+                    val accountState by accountVm.stateFlow.collectAsStateWithLifecycle()
+                    val userCity = (accountState as? AccountState.Loaded)?.user?.city ?: ""
+
                     LaunchedEffect(entry) {
                         val reportId = entry.arguments?.getLong("reportId") ?: -1L
                         if (reportId != -1L) vm.loadReport(reportId)
                     }
                     ReportScreen(
                         vm = vm,
+                        userCity = userCity,
                         onBack = { navController.popBackStack() },
                         onOpenCard = { cardId -> navController.navigate("violationCard/$cardId") },
                     )
                 }
+
                 composable(
                     "report?draftId={draftId}",
                     arguments = listOf(
@@ -362,12 +374,23 @@ fun MainScreen(
                     )
                 ) { entry ->
                     val vm: ReportViewModel = viewModel(factory = ReportViewModel.factory(LocalContext.current))
+                    val accountVm: AccountViewModel = viewModel(
+                        factory = AccountViewModel.factory(LocalContext.current.applicationContext)
+                    )
+                    val userId = userRepository.getCurrentUserId()
+                    LaunchedEffect(userId) {
+                        if (userId != -1L) accountVm.loadUser(userId)
+                    }
+                    val accountState by accountVm.stateFlow.collectAsStateWithLifecycle()
+                    val userCity = (accountState as? AccountState.Loaded)?.user?.city ?: ""
+
                     LaunchedEffect(entry) {
                         val draftId = entry.arguments?.getLong("draftId") ?: -1L
                         if (draftId != -1L) vm.loadDraft(draftId)
                     }
                     ReportScreen(
                         vm = vm,
+                        userCity = userCity,
                         onBack = { navController.popBackStack() },
                         onOpenCard = { cardId -> navController.navigate("violationCard/$cardId") },
                     )
