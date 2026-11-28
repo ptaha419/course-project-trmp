@@ -131,6 +131,7 @@ fun MainScreen(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = currentRoute != "map",
         drawerContent = {
             ModalDrawerSheet {
                 Column(
