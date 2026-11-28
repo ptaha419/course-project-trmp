@@ -25,6 +25,7 @@ import com.example.ecomonitorapp.models.ViolationStatus
 import com.example.ecomonitorapp.models.ViolationType
 import com.example.ecomonitorapp.ui.screens.violationCards.CardWithReportRow
 import kotlinx.coroutines.flow.Flow
+import kotlin.text.isNotBlank
 import kotlin.time.Clock
 
 class ReportRepository(private val context: Context,
@@ -69,6 +70,16 @@ class ReportRepository(private val context: Context,
 
     suspend fun getUserById(id: Long): User? =
         userDao.getById(id)?.toUser()
+
+    suspend fun getCreatorName(reportId: Long): String? =
+        dao.getCreatorByReportId(reportId)
+            ?.let {
+                listOfNotNull(
+                    it.firstName?.takeIf(String::isNotBlank),
+                    it.middleName?.takeIf(String::isNotBlank),
+                    it.lastName?.takeIf(String::isNotBlank),
+                ).joinToString(" ").ifBlank { null }
+            }
 
     suspend fun getCurrentUserRole(): UserRole? {
         val userId = session.getCurrentUserIdOrNull() ?: return null

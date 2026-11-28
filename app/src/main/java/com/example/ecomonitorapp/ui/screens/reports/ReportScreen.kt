@@ -183,6 +183,8 @@ private fun ReportForm(
     val context = LocalContext.current
     val isModerator by vm.isModerator.collectAsStateWithLifecycle()
 
+    val creatorName by vm.creatorName.collectAsStateWithLifecycle()
+
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -443,6 +445,10 @@ private fun ReportForm(
                     }
                     InfoRow("Дата создания", dateFormat.format(Date(createdAtMillis)))
                 }
+                InfoRow(
+                    label = "Создано пользователем",
+                    value = creatorName ?: "—",
+                )
                 InfoRow(
                     label = "Статус обращения",
                     value = report?.status?.displayName ?: "—",

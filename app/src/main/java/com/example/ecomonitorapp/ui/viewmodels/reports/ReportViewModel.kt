@@ -87,6 +87,10 @@ class ReportViewModel(
     private val _isModerator = MutableStateFlow(false)
     val isModerator: StateFlow<Boolean> = _isModerator.asStateFlow()
 
+
+    private val _creatorName = MutableStateFlow<String?>(null)
+    val creatorName: StateFlow<String?> = _creatorName.asStateFlow()
+
     fun onViolationTypeChange(raw: String?) {
         _formFlow.update { it.copy(violationType = parseViolationType(raw)) }
     }
@@ -120,6 +124,7 @@ class ReportViewModel(
         _isEditingDraft.value = false
         viewingReportId.value = id
         loadedReport.value = report
+        _creatorName.value = repository.getCreatorName(id)
         onViolationTypeChange(report.violationType.name)
         onDescriptionChange(report.description)
         report.geoLoc?.let { geo -> onGeoLocChange(geo) }

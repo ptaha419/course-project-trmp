@@ -24,6 +24,20 @@ interface ReportDao {
     @Query("SELECT * FROM report WHERE reported_by = :userId ORDER BY created_at DESC")
     suspend fun getByUserId(userId: Long): List<ReportEntity>
 
+    data class CreatorNameRow(
+        val firstName: String?,
+        val middleName: String?,
+        val lastName: String?,
+    )
+
+    @Query("""
+    SELECT u.first_name AS firstName, u.middle_name AS middleName, u.last_name AS lastName
+    FROM report r
+    JOIN user u ON u.id = r.reported_by
+    WHERE r.id = :reportId
+""")
+    suspend fun getCreatorByReportId(reportId: Long): CreatorNameRow?
+
     @Query("UPDATE report SET status = :status WHERE id = :reportId")
     suspend fun updateStatus(reportId: Long, status: String)
 
