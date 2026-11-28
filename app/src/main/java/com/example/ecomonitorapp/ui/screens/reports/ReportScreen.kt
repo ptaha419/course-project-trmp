@@ -537,7 +537,7 @@ private fun InfoRow(
 }
 
 @Composable
-private fun StatusBadge(status: ReportStatus) {
+fun StatusBadge(status: ReportStatus) {
     val (container, content, icon) = when (status) {
         ReportStatus.ACCEPTED -> Triple(
             MaterialTheme.colorScheme.tertiaryContainer,
