@@ -1,11 +1,20 @@
 package com.example.ecomonitorapp.ui.screens.support
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
@@ -34,7 +43,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -64,6 +75,7 @@ import com.example.ecomonitorapp.ui.viewmodels.account.EditAccountViewModel
 import com.example.ecomonitorapp.ui.viewmodels.reports.ReportViewModel
 import com.example.ecomonitorapp.ui.viewmodels.violationCards.ViolationCardViewModel
 import kotlinx.coroutines.launch
+import com.example.ecomonitorapp.ui.screens.roleLabel
 
 // Модель раздела меню
 data class DrawerItem(val title: String, val icon: ImageVector, val route: String)
@@ -74,18 +86,20 @@ fun MainScreen(
     userRepository: UserRepository,
     reportRepository: ReportRepository,
     onLogout: () -> Unit
-    ) {
+) {
     val userId = userRepository.getCurrentUserId()
+
     var userRole by remember { mutableStateOf<UserRole?>(null) }
+    var userName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(userId) {
         userRole = userRepository.getUserRole(userId)
+        userName = userRepository.getUserName(userId)
     }
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
 
-    // следим за текущим маршрутом, чтобы менять заголовок
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"
 
@@ -98,7 +112,7 @@ fun MainScreen(
         currentRoute == "myReports" -> "Мои обращения"
         currentRoute == "allViolationCards" -> "Карточки нарушений"
         currentRoute?.startsWith("violationCard") == true -> "Карточка нарушения"
-        else -> "EcoMonitorApp"
+        else -> "Главная"
     }
 
     val drawerItems = mutableListOf(
@@ -107,26 +121,12 @@ fun MainScreen(
         DrawerItem("Новое обращение", Icons.Filled.Add, "report"),
         DrawerItem("Мои обращения", Icons.AutoMirrored.Filled.List, "myReports")
     )
-
     if (userRole == UserRole.MODERATOR) {
-        drawerItems.add(
-            DrawerItem(
-                title = "Список всех обращений",
-                icon = Icons.Filled.Layers,
-                route = "allReports"
-            )
-        )
-        drawerItems.add(
-            DrawerItem("Карточки нарушений", Icons.Filled.Folder, "allViolationCards")
-        )
+        drawerItems.add(DrawerItem("Список всех обращений", Icons.Filled.Layers, "allReports"))
     }
-
-    if (userRole == UserRole.INSPECTOR) {
-        drawerItems.add(
-            DrawerItem("Карточки нарушений", Icons.Filled.Folder, "allViolationCards")
-        )
+    if (userRole == UserRole.MODERATOR || userRole == UserRole.INSPECTOR) {
+        drawerItems.add(DrawerItem("Карточки нарушений", Icons.Filled.Folder, "allViolationCards"))
     }
-
     drawerItems.add(DrawerItem("Карта города", Icons.Filled.Map, "map"))
 
     ModalNavigationDrawer(
@@ -134,20 +134,49 @@ fun MainScreen(
         gesturesEnabled = currentRoute != "map",
         drawerContent = {
             ModalDrawerSheet {
-                Column(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)
+                // Шапка drawer'а: аватар, имя, роль
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "EcoMonitorApp",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Мониторинг экологии города",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val initial = userName?.trim()?.firstOrNull()?.uppercase()
+                        if (initial != null) {
+                            Text(
+                                text = initial,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = "Профиль",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = userName ?: "Гость",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        userRole?.let {
+                            Text(
+                                text = roleLabel(it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 HorizontalDivider()
@@ -159,13 +188,14 @@ fun MainScreen(
                     drawerItems.forEach { item ->
                         NavigationDrawerItem(
                             label = { Text(item.title) },
-                            icon = { Icon(item.icon, contentDescription = null) },
-                            selected = currentRoute?.startsWith(item.route) == true,
+                            icon = { Icon(item.icon, contentDescription = item.title) },
+                            selected = currentRoute == item.route,
                             onClick = {
                                 scope.launch { drawerState.close() }
                                 navController.navigate(item.route) {
-                                    popUpTo("home")
+                                    popUpTo("home") { saveState = true }
                                     launchSingleTop = true
+                                    restoreState = true
                                 }
                             }
                         )
@@ -179,10 +209,17 @@ fun MainScreen(
                 TopAppBar(
                     title = { Text(title) },
                     navigationIcon = {
-                        IconButton(onClick = {
-                            scope.launch { drawerState.open() }
-                        }) {
-                            Icon(Icons.Filled.Menu, contentDescription = "Открыть меню")
+                        IconButton(
+                            onClick = {
+                                if (currentRoute == "map") navController.popBackStack()
+                                else scope.launch { drawerState.open() }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (currentRoute == "map") Icons.AutoMirrored.Filled.ArrowBack
+                                else Icons.Filled.Menu,
+                                contentDescription = if (currentRoute == "map") "Назад" else "Открыть меню"
+                            )
                         }
                     }
                 )
@@ -191,24 +228,29 @@ fun MainScreen(
             NavHost(
                 navController = navController,
                 startDestination = "home",
-                modifier = Modifier.padding(padding)
+                modifier = Modifier.padding(padding),
+                // плавные переходы между экранами
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn()
+                },
+                exitTransition = { fadeOut() },
+                popEnterTransition = { fadeIn() },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut()
+                }
             ) {
                 composable("home") {
-                    val userId = userRepository.getCurrentUserId()
-                    var userRole by remember { mutableStateOf<UserRole?>(null) }
-                    LaunchedEffect(userId) {
-                        userRole = userRepository.getUserRole(userId)
-                    }
                     HomeScreen(
+                        userName = userName,
                         userRole = userRole,
                         onOpenAccount = {
                             if (userId != -1L) navController.navigate("account?userId=$userId")
                         },
                         onOpenMap = { navController.navigate("map") },
                         onCreateReport = { navController.navigate("report") },
-                        onOpenListOfReports = { navController.navigate("allReports") },
                         onOpenMyReports = { navController.navigate("myReports") },
-                        onOpenListOfViolationCards = { navController.navigate("allViolationCards") },
+                        onOpenListOfReports = { navController.navigate("allReports") },
+                        onOpenListOfViolationCards = { navController.navigate("allViolationCards") }
                     )
                 }
                 composable(

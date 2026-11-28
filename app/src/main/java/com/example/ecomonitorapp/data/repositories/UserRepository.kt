@@ -69,6 +69,17 @@ class UserRepository(private val context: Context) {
             }
     }
 
+    suspend fun getUserName(userId: Long): String? {
+        if (userId == -1L) return null
+
+        val user = dao.getById(userId) ?: return null
+
+        return listOfNotNull(
+            user.firstName?.takeIf { it.isNotBlank() },
+            user.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank { null }
+    }
+
     suspend fun updateUser(user: UserEntity): Boolean = try {
         dao.update(user)
         true

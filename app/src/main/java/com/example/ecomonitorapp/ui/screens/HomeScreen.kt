@@ -30,89 +30,107 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ecomonitorapp.models.UserRole
 
-
 @Composable
 fun HomeScreen(
-    modifier: Modifier = Modifier,
+    userName: String?,
     userRole: UserRole?,
     onOpenAccount: () -> Unit,
     onOpenMap: () -> Unit,
     onCreateReport: () -> Unit,
-    onOpenListOfReports: () -> Unit,
     onOpenMyReports: () -> Unit,
-    onOpenListOfViolationCards: () -> Unit
+    onOpenListOfReports: () -> Unit,
+    onOpenListOfViolationCards: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        HomeCard(
-            title = "Новое обращение",
-            description = "Сообщить об экологическом нарушении",
-            icon = Icons.Filled.Add,
-            onClick = onCreateReport,
-            color = MaterialTheme.colorScheme.primaryContainer
-        )
-
-        HomeCard(
-            title = "Мои обращения",
-            description = "Просмотреть мои отправленные обращения",
-            icon = Icons.AutoMirrored.Filled.List,
-            onClick = onOpenMyReports,
-            color = MaterialTheme.colorScheme.secondaryContainer
-        )
-
-        if (userRole == UserRole.MODERATOR) {
-            HomeCard(
-                title = "Обращения",
-                description = "Просмотреть все поступившие обращения",
-                icon = Icons.Filled.Layers,
-                onClick = onOpenListOfReports,
-                color = MaterialTheme.colorScheme.secondaryContainer
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onCreateReport,
+                icon = { Icon(Icons.Filled.Add, contentDescription = "Создать обращение") },
+                text = { Text("Новое обращение") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         }
-
-        if(userRole == UserRole.MODERATOR || userRole == UserRole.INSPECTOR) {
-            HomeCard(
-                title = "Карточки нарушений",
-                description = "Просмотреть созданные карточки нарушений",
-                icon = Icons.Filled.Folder,
-                onClick = onOpenListOfViolationCards,
-                color = MaterialTheme.colorScheme.errorContainer
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ActionCard(
+                title = "Карта города",
+                description = "Состояние экологии, точки мониторинга",
+                icon = Icons.Filled.Map,
+                onClick = onOpenMap,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer
             )
-        }
 
-        HomeCard(
-            title = "Карта города",
-            description = "Состояние экологии, точки мониторинга",
-            icon = Icons.Filled.Map,
-            onClick = onOpenMap,
-            color = MaterialTheme.colorScheme.tertiaryContainer
-        )
+            ActionCard(
+                title = "Мои обращения",
+                description = "Просмотреть мои отправленные обращения",
+                icon = Icons.AutoMirrored.Filled.List,
+                onClick = onOpenMyReports,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+
+            if (userRole == UserRole.MODERATOR) {
+                ActionCard(
+                    title = "Обращения",
+                    description = "Просмотреть все поступившие обращения",
+                    icon = Icons.Filled.Layers,
+                    onClick = onOpenListOfReports,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+
+            if (userRole == UserRole.MODERATOR || userRole == UserRole.INSPECTOR) {
+                ActionCard(
+                    title = "Карточки нарушений",
+                    description = "Просмотреть созданные карточки нарушений",
+                    icon = Icons.Filled.Folder,
+                    onClick = onOpenListOfViolationCards,
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            }
+
+            Spacer(Modifier.height(56.dp))
+        }
     }
 }
 
+fun roleLabel(role: UserRole): String = when (role) {
+    UserRole.MODERATOR -> "Модератор"
+    UserRole.INSPECTOR -> "Инспектор"
+    else -> "Пользователь"
+}
+
 @Composable
-private fun HomeCard(
+private fun ActionCard(
     title: String,
     description: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.surfaceVariant
+    containerColor: Color
 ) {
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = color),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = title }
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -128,14 +146,14 @@ private fun HomeCard(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = title,
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
