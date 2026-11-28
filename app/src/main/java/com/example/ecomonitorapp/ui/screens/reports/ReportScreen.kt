@@ -66,8 +66,16 @@ import com.example.ecomonitorapp.ui.viewmodels.reports.ReportState
 import com.example.ecomonitorapp.ui.viewmodels.reports.ReportViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
+import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -363,6 +371,21 @@ private fun ReportForm(
 
         if (viewOnly) {
             val report = vm.loadedReport.collectAsStateWithLifecycle().value
+
+            // дата создания
+            report?.let {
+                val createdAtMillis = it.createdAt
+                    .toInstant(TimeZone.currentSystemDefault())
+                    .toEpochMilliseconds()
+                val dateFormat = remember(createdAtMillis) {
+                    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+                }
+                Text(
+                    text = dateFormat.format(Date(createdAtMillis)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
 
             if (cardId != null) {
                 // проверка роли

@@ -28,12 +28,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ecomonitorapp.data.entities.ReportEntity
 import com.example.ecomonitorapp.data.managers.SessionManager
 import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.models.ReportPriority
 import com.example.ecomonitorapp.models.ReportStatus
 import com.example.ecomonitorapp.models.ViolationType
 import com.example.ecomonitorapp.ui.screens.support.ReportFilterPanel
+import com.example.ecomonitorapp.ui.screens.support.ReportSearchField
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun AllReportsScreen(
@@ -57,8 +62,12 @@ fun AllReportsScreen(
     var selectedViolationType by remember { mutableStateOf<ViolationType?>(null) }
     var selectedReportStatus by remember { mutableStateOf<ReportStatus?>(null) }
 
-    val filteredReports = remember(reports, selectedPriority,
-        selectedViolationType, selectedReportStatus) {
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredReports = remember(
+        reports, selectedPriority, selectedViolationType,
+        selectedReportStatus, searchQuery
+    ) {
         val priority = selectedPriority
         val type = selectedViolationType
         val status = selectedReportStatus
@@ -66,7 +75,8 @@ fun AllReportsScreen(
             report.id != null &&
                     (priority == null || report.reportPriority == priority.name) &&
                     (type == null || report.violationType == type.name) &&
-                    (status == null || report.status == status.name)
+                    (status == null || report.status == status.name) &&
+                    matchesSearch(report, searchQuery)
         }
     }
 
@@ -74,6 +84,12 @@ fun AllReportsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        item {
+            ReportSearchField(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it }
+            )
+        }
         item {
             ReportFilterPanel(
                 selectedPriority = selectedPriority,
@@ -133,5 +149,23 @@ fun AllReportsScreen(
                 }
             }
         }
+    }
+}
+
+private val datePatterns = listOf("dd.MM.yyyy", "dd/MM/yyyy", "yyyy-MM-dd", "dd.MM.yy")
+
+private fun matchesSearch(report: ReportEntity, query: String): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+
+    // поиск по номеру
+    if (report.id.toString().contains(q)) return true
+
+    // поиск по дате создания
+    val date = Date(report.createdAt)
+    return datePatterns.any { pattern ->
+        SimpleDateFormat(pattern, Locale.getDefault())
+            .format(date)
+            .contains(q, ignoreCase = true)
     }
 }
