@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,8 +51,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ecomonitorapp.models.ViolationCard
 import com.example.ecomonitorapp.models.ViolationStatus
@@ -119,6 +124,8 @@ private fun CardContent(
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val bitmap = remember(report.photo) { mutableStateOf<Bitmap?>(null) }
+    var fullPhoto by remember { mutableStateOf(false) }
+
     LaunchedEffect(report.photo) {
         if (report.photo != null) {
             withContext(Dispatchers.IO) {
@@ -235,12 +242,24 @@ private fun CardContent(
             if (img != null) {
                 Image(
                     bitmap = img.asImageBitmap(),
-                    contentDescription = "Фото нарушения",
-                    modifier = Modifier.fillMaxWidth()
+                    contentDescription = "Фото нарушения (нажмите, чтобы увеличить)",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { fullPhoto = true }
                 )
             } else {
                 Text("Фото недоступно", style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        if (fullPhoto && img != null) {
+            FullPhotoDialog(
+                bitmap = img,
+                onDismiss = { fullPhoto = false }
+            )
         }
 
         val verifierName = data.verifiedBy?.let {
@@ -250,6 +269,43 @@ private fun CardContent(
         } ?: "неизвестен"
 
         Text("Проверил: $verifierName", style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun FullPhotoDialog(
+    bitmap: Bitmap,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.9f))
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Просмотр фото",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Закрыть",
+                    tint = Color.White
+                )
+            }
+        }
     }
 }
 
