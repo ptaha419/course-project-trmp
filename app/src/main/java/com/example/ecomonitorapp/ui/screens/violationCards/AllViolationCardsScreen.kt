@@ -161,9 +161,11 @@ private fun ViolationCard(
         runCatching { ViolationType.valueOf(report.violationType) }.getOrNull()
     }
 
-    val accent = status?.let { violationStatusColor(it) }
-        ?: priority?.let { priorityColor(it) }
-        ?: MaterialTheme.colorScheme.outline
+    val accent = when {
+        status == ViolationStatus.LIQUIDATED -> Color(0xFF9E9E9E) // выполнена — серый
+        priority != null -> priorityColor(priority) // иначе цвет приоритета
+        else -> MaterialTheme.colorScheme.outline
+    }
 
     ElevatedCard(
         onClick = onClick,
@@ -273,7 +275,7 @@ private fun ViolationStatusBadge(status: ViolationStatus) {
 
 @Composable
 private fun violationStatusColor(status: ViolationStatus): Color = when (status) {
-    ViolationStatus.LIQUIDATED -> MaterialTheme.colorScheme.tertiary
+    ViolationStatus.LIQUIDATED -> Color(0xFF9E9E9E) // выполнена — серый
     ViolationStatus.UNDER_CONSIDERATION -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.outline
 }

@@ -310,13 +310,6 @@ fun priorityColor(priority: ReportPriority): Color = when (priority) {
 }
 
 @Composable
-private fun violationStatusColor(status: ViolationStatus): Color = when (status) {
-    ViolationStatus.LIQUIDATED -> Color(0xFF9E9E9E) // выполнена — серый
-    ViolationStatus.UNDER_CONSIDERATION -> MaterialTheme.colorScheme.primary
-    else -> MaterialTheme.colorScheme.outline
-}
-
-@Composable
 private fun formatDate(millis: Long): String {
     val format = remember { SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.getDefault()) }
     return remember(millis) { format.format(Date(millis)) }
