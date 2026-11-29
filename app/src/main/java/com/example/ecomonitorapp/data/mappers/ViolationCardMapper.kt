@@ -7,7 +7,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-private fun String.toViolationStatus(): ViolationStatus =
+fun String.toViolationStatus(): ViolationStatus =
     runCatching { ViolationStatus.valueOf(this) }.getOrDefault(ViolationStatus.UNDER_CONSIDERATION)
 
 fun ViolationCardEntity.toDomain() = ViolationCard(
