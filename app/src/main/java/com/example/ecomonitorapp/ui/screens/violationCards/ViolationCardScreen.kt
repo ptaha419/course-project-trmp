@@ -9,24 +9,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +76,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.format
 import java.io.IOException
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,16 +95,24 @@ fun ViolationCardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Назад") },
+                title = { Text("К карточкам") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Назад",
+                        )
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentAlignment = Alignment.Center,
+        ) {
             when (val s = state) {
                 is ViolationCardState.Loading -> CircularProgressIndicator()
                 is ViolationCardState.Error -> Text("Карточка не найдена")
@@ -102,7 +121,7 @@ fun ViolationCardScreen(
                     Modifier.fillMaxSize(),
                     isInspector = isInspector,
                     onStatusChange = { newStatus -> vm.updateStatus(cardId, newStatus) },
-                    onSendToInspector = { vm.sendToInspector(cardId) }
+                    onSendToInspector = { vm.sendToInspector(cardId) },
                 )
                 ViolationCardState.Idle -> Unit
             }
@@ -110,15 +129,14 @@ fun ViolationCardScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CardContent(
     data: CardWithReport,
     modifier: Modifier = Modifier,
     isInspector: Boolean,
     onSendToInspector: () -> Unit = {},
-    onStatusChange: (ViolationStatus) -> Unit = {}
-    ) {
+    onStatusChange: (ViolationStatus) -> Unit = {},
+) {
     val card = data.card
     val report = data.report
     var expanded by remember { mutableStateOf(false) }
@@ -131,7 +149,7 @@ private fun CardContent(
             withContext(Dispatchers.IO) {
                 try {
                     bitmap.value = if (report.photo.startsWith("content://")) {
-                        // на всякий случай: старые записи с URI пикера
+                        // старые записи, где сохранился URI пикера
                         context.contentResolver.openInputStream(Uri.parse(report.photo))
                             ?.use { BitmapFactory.decodeStream(it) }
                     } else {
@@ -146,174 +164,312 @@ private fun CardContent(
         }
     }
 
-    val statusText = card.status.displayName
-    val statusColor = statusColorFor(card.status)
+    val canChangeStatus = isInspector && card.status != ViolationStatus.LIQUIDATED
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Карточка №${card.id}", style = MaterialTheme.typography.titleLarge)
-
-        val canChangeStatus = isInspector && card.status != ViolationStatus.LIQUIDATED
-
+        // шапка с номером карточки и статусом-бейджем
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Статус карточки:")
-
-            Box {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = statusColor.copy(alpha = 0.15f),
-                    contentColor = statusColor,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .then(
-                            if (canChangeStatus) {
-                                Modifier.clickable { expanded = true }
-                            } else Modifier
-                        )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(statusText, style = MaterialTheme.typography.labelLarge)
-                        if (canChangeStatus) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Изменить статус",
-                                modifier = Modifier
-                                    .padding(start = 4.dp)
-                                    .rotate(if (expanded) 180f else 0f)
-                            )
-                        }
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = expanded && canChangeStatus,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    listOf(
-                        ViolationStatus.INSPECTOR_APPOINTED,
-                        ViolationStatus.LIQUIDATION_PROCESS,
-                        ViolationStatus.LIQUIDATED
-                    ).forEach { status ->
-                        DropdownMenuItem(
-                            text = { Text(status.displayName) },
-                            enabled = status != card.status,
-                            onClick = {
-                                expanded = false
-                                onStatusChange(status)
-                            }
-                        )
-                    }
-                }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Карточка №${card.id}",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    "Обращение №${report.id}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            StatusBadgeWithMenu(
+                status = card.status,
+                enabled = canChangeStatus,
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                onStatusChange = onStatusChange,
+            )
         }
 
-        // кнопка для модератора и только пока карточка на рассмотрении
+        // кнопка для модератора, пока карточка на рассмотрении
         if (!isInspector && card.status == ViolationStatus.UNDER_CONSIDERATION) {
             Button(
                 onClick = onSendToInspector,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(4.dp))
                 Text("Направить инспектору")
             }
         }
 
-        HorizontalDivider()
-
-        // данные обращения
-        Text("Обращение №${report.id}", style = MaterialTheme.typography.titleMedium)
-        Text("Тип нарушения: ${report.violationType.displayName}")
-        Text("Приоритет: ${report.reportPriority.displayName}")
-        Text("Описание: ${report.description}")
-
-        report.geoLoc?.let {
-            Text("Местоположение: ${it.latitude}, ${it.longitude}")
+        SectionCard("Обращение") {
+            InfoRow("Тип нарушения", report.violationType.displayName)
+            InfoRow("Приоритет", report.reportPriority.displayName)
+            Text(
+                text = report.description.ifBlank { "—" },
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
 
-        val img = bitmap.value
-        if (report.photo != null) {
-            if (img != null) {
-                Image(
+        SectionCard("Приложения") {
+            val geo = report.geoLoc
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Default.Place,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Местоположение",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = if (geo != null)
+                                "${formatCoord(geo.latitude)}, ${formatCoord(geo.longitude)}"
+                            else
+                                "Не указано",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+
+            val img = bitmap.value
+            when {
+                report.photo != null && img != null -> Image(
                     bitmap = img.asImageBitmap(),
                     contentDescription = "Фото нарушения (нажмите, чтобы увеличить)",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { fullPhoto = true }
+                        .height(180.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable { fullPhoto = true },
                 )
-            } else {
-                Text("Фото недоступно", style = MaterialTheme.typography.bodySmall)
+                report.photo != null -> Text(
+                    text = "Фото недоступно",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> Text(
+                    text = "Фото не прикреплено",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
-        if (fullPhoto && img != null) {
-            FullPhotoDialog(
-                bitmap = img,
-                onDismiss = { fullPhoto = false }
-            )
+        SectionCard("Детали карточки") {
+            val verifierName = data.verifiedBy
+                ?.let {
+                    listOfNotNull(it.lastName, it.firstName, it.middleName)
+                        .joinToString(" ")
+                        .ifBlank { "неизвестен" }
+                }
+                ?: "неизвестен"
+            InfoRow("Проверил", verifierName)
         }
+    }
 
-        val verifierName = data.verifiedBy?.let {
-            listOfNotNull(it.lastName, it.firstName, it.middleName)
-                .joinToString(" ")
-                .ifBlank { "неизвестен" }
-        } ?: "неизвестен"
+    if (fullPhoto && bitmap.value != null) {
+        FullPhotoDialog(
+            bitmap = bitmap.value!!,
+            onDismiss = { fullPhoto = false },
+        )
+    }
+}
 
-        Text("Проверил: $verifierName", style = MaterialTheme.typography.bodyMedium)
+/** Бейдж статуса в стиле StatusBadge из ReportScreen, со встроенным меню смены статуса. */
+@Composable
+private fun StatusBadgeWithMenu(
+    status: ViolationStatus,
+    enabled: Boolean,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onStatusChange: (ViolationStatus) -> Unit,
+) {
+    val container = statusContainerColor(status)
+    val content = statusContentColor(status)
+
+    Box {
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = container,
+            contentColor = content,
+            modifier = if (enabled) {
+                Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { onExpandedChange(true) }
+            } else {
+                Modifier
+            },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Icon(
+                    statusIcon(status),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    status.displayName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = content,
+                )
+                if (enabled) {
+                    Icon(
+                        Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Изменить статус",
+                        modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                    )
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = expanded && enabled,
+            onDismissRequest = { onExpandedChange(false) },
+        ) {
+            listOf(
+                ViolationStatus.INSPECTOR_APPOINTED,
+                ViolationStatus.LIQUIDATION_PROCESS,
+                ViolationStatus.LIQUIDATED,
+            ).forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(s.displayName) },
+                    enabled = s != status,
+                    onClick = {
+                        onExpandedChange(false)
+                        onStatusChange(s)
+                    },
+                )
+            }
+        }
     }
 }
 
 @Composable
+private fun statusContainerColor(status: ViolationStatus): Color = when (status) {
+    ViolationStatus.LIQUIDATED -> MaterialTheme.colorScheme.tertiaryContainer
+    ViolationStatus.LIQUIDATION_PROCESS -> MaterialTheme.colorScheme.errorContainer
+    else -> MaterialTheme.colorScheme.secondaryContainer
+}
+
+@Composable
+private fun statusContentColor(status: ViolationStatus): Color = when (status) {
+    ViolationStatus.LIQUIDATED -> MaterialTheme.colorScheme.onTertiaryContainer
+    ViolationStatus.LIQUIDATION_PROCESS -> MaterialTheme.colorScheme.onErrorContainer
+    else -> MaterialTheme.colorScheme.onSecondaryContainer
+}
+
+private fun statusIcon(status: ViolationStatus) = when (status) {
+    ViolationStatus.LIQUIDATED -> Icons.Rounded.CheckCircle
+    ViolationStatus.LIQUIDATION_PROCESS -> Icons.Rounded.Autorenew
+    else -> Icons.Rounded.Schedule
+}
+
+@Composable
+private fun SectionCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
+    }
+}
+
+private fun formatCoord(value: Double): String =
+    String.format(Locale.US, "%.5f", value)
+
+@Composable
 private fun FullPhotoDialog(
     bitmap: Bitmap,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.9f))
+                .background(Color.Black.copy(alpha = 0.9f)),
         ) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = "Просмотр фото",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
-
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
+                    .padding(12.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Закрыть",
-                    tint = Color.White
+                    tint = Color.White,
                 )
             }
         }
     }
-}
-
-@Composable
-fun statusColorFor(status: ViolationStatus): Color = when (status) {
-    ViolationStatus.UNDER_CONSIDERATION -> MaterialTheme.colorScheme.secondary
-    ViolationStatus.SENT_TO_INSPECTOR -> MaterialTheme.colorScheme.primary
-    ViolationStatus.INSPECTOR_APPOINTED -> MaterialTheme.colorScheme.primary
-    ViolationStatus.LIQUIDATION_PROCESS -> MaterialTheme.colorScheme.error
-    ViolationStatus.LIQUIDATED -> MaterialTheme.colorScheme.tertiary
 }
