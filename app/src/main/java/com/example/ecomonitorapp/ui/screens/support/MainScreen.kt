@@ -193,9 +193,8 @@ fun MainScreen(
                             onClick = {
                                 scope.launch { drawerState.close() }
                                 navController.navigate(item.route) {
-                                    popUpTo("home") { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                    popUpTo("home") // срезаем стек, чтобы он не рос
+                                    launchSingleTop = true // без дублей, если клик по текущему пункту
                                 }
                             }
                         )
