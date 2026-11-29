@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+
 @Composable
 fun AccountScreen(
     vm: AccountViewModel,
@@ -266,7 +267,7 @@ private fun Avatar(initials: String) {
     }
 }
 
-private fun initialsOf(user: User): String =
+fun initialsOf(user: User): String =
     (user.firstName.firstOrNull()?.toString().orEmpty()) +
             (user.lastName.firstOrNull()?.toString().orEmpty())
 
