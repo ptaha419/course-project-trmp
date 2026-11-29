@@ -48,6 +48,7 @@ import com.example.ecomonitorapp.data.managers.SessionManager
 import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.models.ReportPriority
 import com.example.ecomonitorapp.models.ReportStatus
+import com.example.ecomonitorapp.models.ViolationStatus
 import com.example.ecomonitorapp.models.ViolationType
 import com.example.ecomonitorapp.ui.screens.support.ReportFilterPanel
 import com.example.ecomonitorapp.ui.screens.support.ReportSearchField
@@ -152,8 +153,13 @@ private fun ReportCard(
     val violationType = remember(report.violationType) {
         runCatching { ViolationType.valueOf(report.violationType) }.getOrNull()
     }
-    val accent = priority?.let { priorityColor(it) }
-        ?: MaterialTheme.colorScheme.outline
+
+    val accent = when {
+        status == ReportStatus.DONE || status == ReportStatus.REJECTED ->
+            Color(0xFF9E9E9E) // выполнена — серый
+        priority != null -> priorityColor(priority) // иначе цвет приоритета
+        else -> MaterialTheme.colorScheme.outline
+    }
 
     ElevatedCard(
         onClick = onClick,
@@ -297,9 +303,16 @@ private fun EmptyState(hasFilters: Boolean) {
 }
 
 @Composable
-private fun priorityColor(priority: ReportPriority): Color = when (priority) {
-    ReportPriority.HIGH -> MaterialTheme.colorScheme.error
-    ReportPriority.MEDIUM -> MaterialTheme.colorScheme.tertiary
+fun priorityColor(priority: ReportPriority): Color = when (priority) {
+    ReportPriority.HIGH -> Color(0xFFB3261E) // высокий — красный
+    ReportPriority.MEDIUM -> Color(0xFFD56B1C) // средний — оранжевый
+    else -> Color(0xFF539A24) // низкий — зелёный
+}
+
+@Composable
+private fun violationStatusColor(status: ViolationStatus): Color = when (status) {
+    ViolationStatus.LIQUIDATED -> Color(0xFF9E9E9E) // выполнена — серый
+    ViolationStatus.UNDER_CONSIDERATION -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.outline
 }
 
