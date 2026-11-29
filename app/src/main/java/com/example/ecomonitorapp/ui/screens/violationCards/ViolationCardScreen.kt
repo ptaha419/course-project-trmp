@@ -1,8 +1,11 @@
 package com.example.ecomonitorapp.ui.screens.violationCards
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.rounded.Autorenew
@@ -46,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -65,7 +70,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ecomonitorapp.models.CardDocument
+import com.example.ecomonitorapp.models.CardDocumentType
 import com.example.ecomonitorapp.models.ViolationCard
 import com.example.ecomonitorapp.models.ViolationStatus
 import com.example.ecomonitorapp.ui.viewmodels.violationCards.CardWithReport
@@ -73,7 +81,9 @@ import com.example.ecomonitorapp.ui.viewmodels.violationCards.ViolationCardState
 import com.example.ecomonitorapp.ui.viewmodels.violationCards.ViolationCardViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
+import java.io.File
 import java.io.IOException
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -90,6 +100,23 @@ fun ViolationCardScreen(
 
     val state by vm.stateFlow.collectAsStateWithLifecycle()
     val isInspector by vm.isInspector.collectAsStateWithLifecycle()
+    val documents by vm.documents.collectAsStateWithLifecycle()
+    val attachError by vm.attachError.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val onOpenDocument: (String) -> Unit = { path ->
+        val file = File(path)
+        if (file.exists()) {
+            val uri = FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, mimeFor(file.name))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -116,11 +143,15 @@ fun ViolationCardScreen(
                 is ViolationCardState.Loading -> CircularProgressIndicator()
                 is ViolationCardState.Error -> Text("Карточка не найдена")
                 is ViolationCardState.Success -> CardContent(
-                    s.data,
-                    Modifier.fillMaxSize(),
+                    data = s.data,
+                    modifier = Modifier.fillMaxSize(),
                     isInspector = isInspector,
+                    documents = documents,
+                    attachError = attachError,
+                    onOpenDocument = onOpenDocument,
                     onStatusChange = { newStatus -> vm.updateStatus(cardId, newStatus) },
                     onSendToInspector = { vm.sendToInspector(cardId) },
+                    onAttachDocument = { type, uri -> vm.attachDocument(cardId, type, uri) },
                 )
                 ViolationCardState.Idle -> Unit
             }
@@ -133,8 +164,12 @@ private fun CardContent(
     data: CardWithReport,
     modifier: Modifier = Modifier,
     isInspector: Boolean,
+    documents: List<CardDocument>,
+    attachError: String?,
+    onOpenDocument: (String) -> Unit,
     onSendToInspector: () -> Unit = {},
     onStatusChange: (ViolationStatus) -> Unit = {},
+    onAttachDocument: (CardDocumentType, Uri) -> Unit = { _, _ -> },
 ) {
     val card = data.card
     val report = data.report
@@ -178,11 +213,11 @@ private fun CardContent(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Карточка №${card.id}",
+                    "Карточка № ${card.id}",
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    "Обращение №${report.id}",
+                    "Обращение № ${report.id}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -281,14 +316,62 @@ private fun CardContent(
             }
         }
 
+        // права: смотреть могут все, прикреплять — только инспектор
+        val canEditDocs = isInspector && card.status != ViolationStatus.LIQUIDATED
+        val canAttachInspection = canEditDocs && card.status in listOf(
+            ViolationStatus.INSPECTOR_APPOINTED,
+            ViolationStatus.LIQUIDATION_PROCESS,
+        )
+        val canAttachLiquidation = canEditDocs && card.status == ViolationStatus.LIQUIDATION_PROCESS
+
+        var pendingType by remember { mutableStateOf<CardDocumentType?>(null) }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            val type = pendingType
+            if (uri != null && type != null) onAttachDocument(type, uri)
+            pendingType = null
+        }
+
+        SectionCard("Документы") {
+            attachError?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            DocumentRow(
+                title = CardDocumentType.INSPECTION_PROTOCOL.displayName,
+                doc = documents.firstOrNull { it.type == CardDocumentType.INSPECTION_PROTOCOL },
+                canAttach = canAttachInspection,
+                hint = if (canEditDocs && !canAttachInspection)
+                    "Станет доступен после смены статуса" else null,
+                onOpen = onOpenDocument,
+                onAttach = {
+                    pendingType = CardDocumentType.INSPECTION_PROTOCOL
+                    picker.launch("*/*")
+                },
+            )
+            DocumentRow(
+                title = CardDocumentType.LIQUIDATION_PROTOCOL.displayName,
+                doc = documents.firstOrNull { it.type == CardDocumentType.LIQUIDATION_PROTOCOL },
+                canAttach = canAttachLiquidation,
+                hint = if (canEditDocs && !canAttachLiquidation)
+                    "Будет доступен в статусе «В процессе ликвидации»" else null,
+                onOpen = onOpenDocument,
+                onAttach = {
+                    pendingType = CardDocumentType.LIQUIDATION_PROTOCOL
+                    picker.launch("*/*")
+                },
+            )
+        }
+
         SectionCard("Детали карточки") {
             val verifierName = data.verifiedBy
                 ?.let {
                     listOfNotNull(it.lastName, it.firstName, it.middleName)
                         .joinToString(" ")
                         .ifBlank { "неизвестен" }
-                }
-                ?: "неизвестен"
+                } ?: "неизвестен"
             InfoRow("Проверивший модератор", verifierName)
 
             // строку инспектора показываем, когда он уже назначен
@@ -300,8 +383,7 @@ private fun CardContent(
                         listOfNotNull(it.lastName, it.firstName, it.middleName)
                             .joinToString(" ")
                             .ifBlank { "неизвестен" }
-                    }
-                    ?: "неизвестен"
+                    } ?: "неизвестен"
                 InfoRow("Назначенный инспектор", inspectorName)
             }
         }
@@ -315,7 +397,6 @@ private fun CardContent(
     }
 }
 
-/** Бейдж статуса в стиле StatusBadge из ReportScreen, со встроенным меню смены статуса. */
 @Composable
 private fun StatusBadgeWithMenu(
     status: ViolationStatus,
@@ -451,6 +532,26 @@ private fun InfoRow(
 private fun formatCoord(value: Double): String =
     String.format(Locale.US, "%.5f", value)
 
+private fun formatDateTime(dt: LocalDateTime): String {
+    val javaDt = java.time.LocalDateTime.of(
+        dt.year, dt.monthNumber, dt.dayOfMonth,
+        dt.hour, dt.minute, dt.second,
+    )
+    val formatter = java.time.format.DateTimeFormatter.ofPattern(
+        "d MMMM yyyy, HH:mm",
+        Locale("ru"),
+    )
+    return javaDt.format(formatter)
+}
+
+private fun mimeFor(name: String): String =
+    when (name.substringAfterLast('.', "").lowercase()) {
+        "pdf" -> "application/pdf"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        else -> "application/octet-stream"
+    }
+
 @Composable
 private fun FullPhotoDialog(
     bitmap: Bitmap,
@@ -483,6 +584,59 @@ private fun FullPhotoDialog(
                     tint = Color.White,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DocumentRow(
+    title: String,
+    doc: CardDocument?,
+    canAttach: Boolean,
+    hint: String?,
+    onOpen: (String) -> Unit,
+    onAttach: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            Icons.Default.Description,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (doc != null) {
+                Text(
+                    doc.fileName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.clickable { onOpen(doc.filePath) },
+                )
+                Text(
+                    "От ${formatDateTime(doc.createdAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    hint ?: "Не прикреплён",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (doc != null && canAttach) {
+            TextButton(onClick = onAttach) { Text("Заменить") }
+        }
+        if (doc == null && canAttach) {
+            TextButton(onClick = onAttach) { Text("Прикрепить") }
         }
     }
 }

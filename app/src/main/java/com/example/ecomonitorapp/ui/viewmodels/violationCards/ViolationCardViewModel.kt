@@ -1,6 +1,7 @@
 package com.example.ecomonitorapp.ui.viewmodels.violationCards
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -8,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.ecomonitorapp.data.managers.SessionManager
 import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.data.repositories.ViolationCardRepository
+import com.example.ecomonitorapp.models.CardDocument
+import com.example.ecomonitorapp.models.CardDocumentType
 import com.example.ecomonitorapp.models.Report
 import com.example.ecomonitorapp.models.ReportStatus
 import com.example.ecomonitorapp.models.User
@@ -42,9 +45,16 @@ class ViolationCardViewModel(
     private val _isInspector = MutableStateFlow(false)
     val isInspector: StateFlow<Boolean> = _isInspector.asStateFlow()
 
+    private val _documents = MutableStateFlow<List<CardDocument>>(emptyList())
+    val documents: StateFlow<List<CardDocument>> = _documents.asStateFlow()
+
+    private val _attachError = MutableStateFlow<String?>(null)
+    val attachError: StateFlow<String?> = _attachError.asStateFlow()
+
     fun loadCard(id: Long) = viewModelScope.launch {
         _stateFlow.value = ViolationCardState.Loading
         _isInspector.value = cardRepository.isCurrentUserInspector()
+        _documents.value = cardRepository.getDocuments(id)
 
         val card = reportRepository.getViolationCardById(id)
         _stateFlow.value = if (card != null) {
@@ -57,6 +67,18 @@ class ViolationCardViewModel(
                 ViolationCardState.Error
             }
         } else ViolationCardState.Error
+    }
+
+    fun attachDocument(cardId: Long, type: CardDocumentType, uri: Uri) = viewModelScope.launch {
+        _attachError.value = null
+        cardRepository.attachDocument(cardId, type, uri)
+            .fold(
+                onSuccess = { docs ->
+                    _documents.value = _documents.value
+                        .filterNot { it.type == docs.type } + docs
+                },
+                onFailure = { e -> _attachError.value = e.message }
+            )
     }
 
     fun reset() {

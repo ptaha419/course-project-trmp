@@ -19,7 +19,7 @@ import com.example.ecomonitorapp.data.entities.ViolationCardEntity
     ViolationCardEntity::class,
     NotificationEntity::class,
     CardDocumentEntity::class],
-    version = 7)
+    version = 8)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun reportDao(): ReportDao
