@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import com.example.ecomonitorapp.ui.theme.EcoMonitorAppTheme
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
             "ViolationReport/1.0 (Android ${Build.VERSION.RELEASE}; contact@example.com)"
 
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
         setContent {
             EcoMonitorAppTheme {
