@@ -32,10 +32,17 @@ class ViolationCardRepository(
     suspend fun isCurrentUserInspector(): Boolean =
         getCurrentUser()?.role == UserRole.INSPECTOR
 
+
     suspend fun updateStatus(cardId: Long, newStatus: ViolationStatus) {
         val card = dao.getById(cardId) ?: return
         if (card.status == ViolationStatus.LIQUIDATED.name) return
 
-        dao.update(card.copy(status = newStatus.name))
+        // инспектор записывается только в момент назначения,
+        // чтобы дальше по цепочке статусов он не перезаписывался
+        val newInspector =
+            if (newStatus == ViolationStatus.INSPECTOR_APPOINTED) currentUserId
+            else card.inspectedBy
+
+        dao.update(card.copy(status = newStatus.name, inspectedBy = newInspector))
     }
 }

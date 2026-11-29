@@ -16,5 +16,6 @@ fun ViolationCardEntity.toDomain() = ViolationCard(
     status = status.toViolationStatus(),
     createdAt = Instant.fromEpochMilliseconds(createdAt)
         .toLocalDateTime(TimeZone.currentSystemDefault()),
-    verifiedBy = verifiedBy
+    verifiedBy = verifiedBy,
+    inspectedBy = inspectedBy
 )

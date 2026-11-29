@@ -22,6 +22,7 @@ data class CardWithReport(
     val card: ViolationCard,
     val report: Report,
     val verifiedBy: User?,
+    val inspectedBy: User? = null,
 )
 
 sealed interface ViolationCardState {
@@ -49,8 +50,9 @@ class ViolationCardViewModel(
         _stateFlow.value = if (card != null) {
             val report = reportRepository.getReportById(card.report)
             if (report != null) {
-                val verifier = reportRepository.getUserById(card.verifiedBy)
-                ViolationCardState.Success(CardWithReport(card, report, verifier))
+                val moderator = reportRepository.getUserById(card.verifiedBy)
+                val inspector = card.inspectedBy?.let { reportRepository.getUserById(it) }
+                ViolationCardState.Success(CardWithReport(card, report, moderator, inspector))
             } else {
                 ViolationCardState.Error
             }

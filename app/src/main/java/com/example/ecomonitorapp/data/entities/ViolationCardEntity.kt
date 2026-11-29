@@ -20,11 +20,18 @@ import com.example.ecomonitorapp.models.ViolationStatus
             parentColumns = ["id"],
             childColumns = ["verified_by"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["inspected_by"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
         Index("report"),
-        Index("verified_by")
+        Index("verified_by"),
+        Index("inspected_by")
     ])
 data class ViolationCardEntity (
     @PrimaryKey(autoGenerate = true) val id: Long? = null,
@@ -32,4 +39,5 @@ data class ViolationCardEntity (
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "status") val status: String = ViolationStatus.UNDER_CONSIDERATION.name,
     @ColumnInfo(name = "verified_by") val verifiedBy: Long,
+    @ColumnInfo(name = "inspected_by") val inspectedBy: Long? = null,
 )

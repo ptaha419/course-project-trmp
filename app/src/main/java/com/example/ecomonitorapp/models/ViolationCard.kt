@@ -15,5 +15,6 @@ data class ViolationCard (
     val report: Long,
     val status: ViolationStatus = ViolationStatus.UNDER_CONSIDERATION,
     val createdAt: LocalDateTime,
-    val verifiedBy: Long
+    val verifiedBy: Long,
+    val inspectedBy: Long? = null,
 )

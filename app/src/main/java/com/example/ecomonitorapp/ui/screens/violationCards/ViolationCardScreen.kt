@@ -78,7 +78,6 @@ import java.io.IOException
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViolationCardScreen(
@@ -290,7 +289,21 @@ private fun CardContent(
                         .ifBlank { "неизвестен" }
                 }
                 ?: "неизвестен"
-            InfoRow("Проверил", verifierName)
+            InfoRow("Проверивший модератор", verifierName)
+
+            // строку инспектора показываем, когда он уже назначен
+            if (card.status != ViolationStatus.UNDER_CONSIDERATION &&
+                card.status != ViolationStatus.SENT_TO_INSPECTOR
+            ) {
+                val inspectorName = data.inspectedBy
+                    ?.let {
+                        listOfNotNull(it.lastName, it.firstName, it.middleName)
+                            .joinToString(" ")
+                            .ifBlank { "неизвестен" }
+                    }
+                    ?: "неизвестен"
+                InfoRow("Назначенный инспектор", inspectorName)
+            }
         }
     }
 
