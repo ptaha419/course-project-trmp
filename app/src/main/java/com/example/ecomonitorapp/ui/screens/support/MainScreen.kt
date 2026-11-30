@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -112,6 +114,7 @@ fun MainScreen(
         currentRoute == "myReports" -> "Мои обращения"
         currentRoute == "allViolationCards" -> "Карточки нарушений"
         currentRoute?.startsWith("violationCard") == true -> "Карточка нарушения"
+        currentRoute == "docs" -> "Руководство пользователя"
         else -> "Главная"
     }
 
@@ -119,7 +122,7 @@ fun MainScreen(
         DrawerItem("Главная", Icons.Filled.Home, "home"),
         DrawerItem("Личный кабинет", Icons.Filled.Person, "account"),
         DrawerItem("Новое обращение", Icons.Filled.Add, "report"),
-        DrawerItem("Мои обращения", Icons.AutoMirrored.Filled.List, "myReports")
+        DrawerItem("Мои обращения", Icons.AutoMirrored.Filled.List, "myReports"),
     )
     if (userRole == UserRole.MODERATOR) {
         drawerItems.add(DrawerItem("Список всех обращений", Icons.Filled.Layers, "allReports"))
@@ -128,6 +131,7 @@ fun MainScreen(
         drawerItems.add(DrawerItem("Карточки нарушений", Icons.Filled.Folder, "allViolationCards"))
     }
     drawerItems.add(DrawerItem("Карта города", Icons.Filled.Map, "map"))
+    drawerItems.add(DrawerItem("Руководство пользователя", Icons.AutoMirrored.Filled.MenuBook, "docs"))
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -249,7 +253,14 @@ fun MainScreen(
                         onCreateReport = { navController.navigate("report") },
                         onOpenMyReports = { navController.navigate("myReports") },
                         onOpenListOfReports = { navController.navigate("allReports") },
-                        onOpenListOfViolationCards = { navController.navigate("allViolationCards") }
+                        onOpenListOfViolationCards = { navController.navigate("allViolationCards") },
+                        onOpenDocs = { navController.navigate("docs") { launchSingleTop = true } }
+                    )
+                }
+                composable("docs") {
+                    DocsScreen(
+                        contentPadding = PaddingValues(0.dp),
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(

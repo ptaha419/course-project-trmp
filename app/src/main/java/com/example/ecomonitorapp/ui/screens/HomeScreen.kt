@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Layers
@@ -46,6 +47,7 @@ fun HomeScreen(
     onOpenMyReports: () -> Unit,
     onOpenListOfReports: () -> Unit,
     onOpenListOfViolationCards: () -> Unit,
+    onOpenDocs: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -103,6 +105,10 @@ fun HomeScreen(
                     containerColor = MaterialTheme.colorScheme.errorContainer
                 )
             }
+
+            DocsCard(
+                onOpenDocs = onOpenDocs,
+            )
 
             Spacer(Modifier.height(56.dp))
         }
@@ -168,6 +174,29 @@ private fun ActionCard(
                 contentDescription = null,
                 tint = LocalContentColor.current.copy(alpha = 0.4f)
             )
+        }
+    }
+}
+
+@Composable
+fun DocsCard(onOpenDocs: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpenDocs
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
+            Column {
+                Text("Руководство пользователя", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Как пользоваться приложением",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }
