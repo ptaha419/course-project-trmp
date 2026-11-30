@@ -107,7 +107,7 @@ fun MainScreen(
         currentRoute?.startsWith("account") == true -> "Личный кабинет"
         currentRoute?.startsWith("editAccount") == true -> "Редактирование"
         currentRoute == "map" -> "Карта города"
-        currentRoute == "report" -> "Новое обращение"
+        currentRoute?.startsWith("report") == true -> "Новое обращение"
         currentRoute == "allReports" -> "Список обращений"
         currentRoute == "myReports" -> "Мои обращения"
         currentRoute == "allViolationCards" -> "Карточки нарушений"
