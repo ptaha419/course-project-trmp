@@ -1,20 +1,24 @@
 package com.example.ecomonitorapp.models
 
+import androidx.room.ColumnInfo
+import androidx.room.PrimaryKey
 import kotlinx.datetime.LocalDateTime
 
-enum class NotificationStatus(val displayName: String) {
-    NOT_SENT("Не отправлено"),
-    SENT("Отправлено"),
-    NOT_READ("Не прочитано"),
-    READ("Прочитано")
+enum class NotificationType(val displayName: String) {
+    WELCOME("Добро пожаловать"),
+    REPORT_CREATED("Обращение отправлено"),
+    REPORT_STATUS_CHANGED("Изменение статуса обращения"),
+    CARD_STATUS_CHANGED("Изменение карточки нарушения"),
+    CARD_DOCUMENT_ATTACHED("К карточке прикреплён документ"),
+    CARD_SENT_TO_INSPECTOR("Новая карточка для инспектора")
 }
 
-data class Notification (
+data class Notification(
     val id: Long,
-    val report: Long,
+    val type: NotificationType,
+    val title: String,
     val message: String,
-    val status: NotificationStatus = NotificationStatus.NOT_SENT,
-    val createdAt: LocalDateTime,
-    val sendBy: Long,
-    val sendTo: Long
+    val link: String?,
+    val isRead: Boolean,
+    val createdAt: LocalDateTime
 )

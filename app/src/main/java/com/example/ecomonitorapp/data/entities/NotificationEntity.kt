@@ -5,40 +5,27 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.example.ecomonitorapp.models.NotificationStatus
 
-@Entity(tableName = "notification",
+@Entity(
+    tableName = "notification",
     foreignKeys = [
         ForeignKey(
-            entity = ReportEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["report"],
-            onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
             entity = UserEntity::class,
             parentColumns = ["id"],
-            childColumns = ["send_by"],
-            onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
-            entity = UserEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["send_to"],
-            onDelete = ForeignKey.CASCADE
+            childColumns = ["recipient_id"],
+            onDelete = ForeignKey.CASCADE   // пользователь удалён — уведомления ушли с ним
         )
     ],
-    indices = [
-        Index("report"),
-        Index("send_to"),
-        Index("send_by")
-    ])
-data class NotificationEntity (
+    indices = [Index("recipient_id")]
+)
+data class NotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long? = null,
-    @ColumnInfo(name = "report") val report: Long,
+    @ColumnInfo(name = "recipient_id") val sendTo: Long,
+    @ColumnInfo(name = "type") val type: String,
+    @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "message") val message: String,
-    @ColumnInfo(name = "status") val status: String = NotificationStatus.NOT_SENT.name,
-    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(name = "send_by") val sendBy: Long,
-    @ColumnInfo(name = "send_to") val sendTo: Long,
+    // маршрут навигации
+    @ColumnInfo(name = "link") val link: String? = null,
+    @ColumnInfo(name = "is_read") val isRead: Boolean = false,
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()
 )
