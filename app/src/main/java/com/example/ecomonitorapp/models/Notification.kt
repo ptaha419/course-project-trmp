@@ -20,5 +20,5 @@ data class Notification(
     val message: String,
     val link: String?,
     val isRead: Boolean,
-    val createdAt: LocalDateTime
+    val createdAt: Long
 )

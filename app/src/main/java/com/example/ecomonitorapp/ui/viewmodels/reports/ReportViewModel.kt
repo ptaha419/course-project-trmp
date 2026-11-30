@@ -5,18 +5,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.ecomonitorapp.data.entities.ReportEntity
 import com.example.ecomonitorapp.data.managers.GeoLoc
 import com.example.ecomonitorapp.data.managers.SessionManager
 import com.example.ecomonitorapp.data.mappers.toPriority
+import com.example.ecomonitorapp.data.repositories.NotificationRepository
 import com.example.ecomonitorapp.data.repositories.ReportRepository
+import com.example.ecomonitorapp.models.NotificationType
 import com.example.ecomonitorapp.models.Report
 import com.example.ecomonitorapp.models.ReportPriority
 import com.example.ecomonitorapp.models.ReportStatus
 import com.example.ecomonitorapp.models.UserRole
 import com.example.ecomonitorapp.models.ViolationType
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -54,6 +54,7 @@ data class ReportFormState(
 
 class ReportViewModel(
     private val repository: ReportRepository,
+    private val notificationRepository: NotificationRepository
 ) : ViewModel() {
     private val _stateFlow = MutableStateFlow<ReportState>(ReportState.Idle)
     val stateFlow: StateFlow<ReportState> = _stateFlow.asStateFlow()
@@ -153,6 +154,7 @@ class ReportViewModel(
         val id = viewingReportId.value ?: return@launch
         _stateFlow.value = ReportState.Loading
         _stateFlow.value = if (repository.rejectReport(id)) {
+            notificationRepository.notifyReportStatusChanged(id, ReportStatus.REJECTED)
             onSuccess()
             ReportState.Rejected
         } else {
@@ -251,6 +253,13 @@ class ReportViewModel(
             _stateFlow.value = if (created != null) {
                 editingDraftId.value?.let { repository.deleteReportById(it) }
                 editingDraftId.value = null
+                notificationRepository.notify(
+                    sendTo = created.reportedBy, // тот, кто отправил обращение
+                    type = NotificationType.REPORT_CREATED,
+                    title = "Обращение отправлено",
+                    message = "Ваше обращение «${created.violationType.displayName}» отправлено на рассмотрение.",
+                    link = "report?reportId=${created.id}"
+                )
                 onSuccess()
                 ReportState.Success(created)
             } else {
@@ -263,10 +272,15 @@ class ReportViewModel(
         _draftSaved.value = false
     }
 
+
     companion object {
         fun factory(context: Context) = viewModelFactory {
             initializer {
-                ReportViewModel(ReportRepository(context, SessionManager(context)))
+                val reportRepository = ReportRepository(context, SessionManager(context))
+                ReportViewModel(
+                    repository = reportRepository,
+                    notificationRepository = NotificationRepository(context, reportRepository)
+                )
             }
         }
     }

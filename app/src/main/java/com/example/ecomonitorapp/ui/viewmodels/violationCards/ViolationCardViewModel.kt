@@ -7,13 +7,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.ecomonitorapp.data.managers.SessionManager
+import com.example.ecomonitorapp.data.repositories.NotificationRepository
 import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.data.repositories.ViolationCardRepository
 import com.example.ecomonitorapp.models.CardDocument
 import com.example.ecomonitorapp.models.CardDocumentType
+import com.example.ecomonitorapp.models.NotificationType
 import com.example.ecomonitorapp.models.Report
 import com.example.ecomonitorapp.models.ReportStatus
 import com.example.ecomonitorapp.models.User
+import com.example.ecomonitorapp.models.UserRole
 import com.example.ecomonitorapp.models.ViolationCard
 import com.example.ecomonitorapp.models.ViolationStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +40,8 @@ sealed interface ViolationCardState {
 
 class ViolationCardViewModel(
     private val reportRepository: ReportRepository,
-    private val cardRepository: ViolationCardRepository
+    private val cardRepository: ViolationCardRepository,
+    private val notificationRepository: NotificationRepository
 ) : ViewModel() {
     private val _stateFlow = MutableStateFlow<ViolationCardState>(ViolationCardState.Idle)
     val stateFlow: StateFlow<ViolationCardState> = _stateFlow.asStateFlow()
@@ -76,6 +80,17 @@ class ViolationCardViewModel(
                 onSuccess = { docs ->
                     _documents.value = _documents.value
                         .filterNot { it.type == docs.type } + docs
+
+                    val card = reportRepository.getViolationCardById(cardId)
+                    if (card != null) {
+                        notificationRepository.notify(
+                            sendTo = card.verifiedBy,
+                            type = NotificationType.CARD_DOCUMENT_ATTACHED,
+                            title = "К карточке прикреплён документ",
+                            message = "К карточке №$cardId прикреплён новый документ.",
+                            link = "violationCard/$cardId"
+                        )
+                    }
                 },
                 onFailure = { e -> _attachError.value = e.message }
             )
@@ -93,6 +108,20 @@ class ViolationCardViewModel(
         ) {
             cardRepository.updateStatus(cardId, ViolationStatus.SENT_TO_INSPECTOR)
             loadCard(cardId)
+            notificationRepository.notify(
+                sendTo = current.data.card.verifiedBy,
+                type = NotificationType.CARD_STATUS_CHANGED,
+                title = "Карточка нарушения обновлена",
+                message = "Статус карточки №$cardId изменён на «Отправлено инспектору».",
+                link = "violationCard/$cardId"
+            )
+            notificationRepository.notifyRole(
+                role = UserRole.INSPECTOR,
+                type = NotificationType.CARD_SENT_TO_INSPECTOR,
+                title = "Новая карточка нарушения",
+                message = "Карточка №$cardId («${current.data.report.violationType.displayName}») отправлена инспектору.",
+                link = "violationCard/$cardId"
+            )
         }
     }
 
@@ -107,8 +136,16 @@ class ViolationCardViewModel(
         if (!_isInspector.value) return@launch
 
         cardRepository.updateStatus(cardId, newStatus)
+        notificationRepository.notify(
+            sendTo = card.verifiedBy,
+            type = NotificationType.CARD_STATUS_CHANGED,
+            title = "Карточка нарушения обновлена",
+            message = "Статус карточки №$cardId изменён на «${newStatus.displayName}».",
+            link = "violationCard/$cardId"
+        )
         if (newStatus == ViolationStatus.LIQUIDATED) {
             reportRepository.updateReportStatus(card.report, ReportStatus.DONE)
+            notificationRepository.notifyReportStatusChanged(card.report, ReportStatus.DONE)
         }
         loadCard(cardId)
     }
@@ -120,7 +157,8 @@ class ViolationCardViewModel(
                 val reportRepo = ReportRepository(context, session)
                 ViolationCardViewModel(
                     reportRepo,
-                    ViolationCardRepository(context, reportRepo, session)
+                    ViolationCardRepository(context, reportRepo, session),
+                    NotificationRepository(context, reportRepo)
                 )
             }
         }

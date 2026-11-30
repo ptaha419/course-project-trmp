@@ -24,7 +24,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +69,7 @@ import com.example.ecomonitorapp.ui.screens.HomeScreen
 import com.example.ecomonitorapp.ui.screens.map.MapScreen
 import com.example.ecomonitorapp.ui.screens.account.AccountScreen
 import com.example.ecomonitorapp.ui.screens.account.EditAccountScreen
+import com.example.ecomonitorapp.ui.screens.notification.NotificationScreen
 import com.example.ecomonitorapp.ui.screens.reports.AllReportsScreen
 import com.example.ecomonitorapp.ui.screens.reports.MyReportsScreen
 import com.example.ecomonitorapp.ui.screens.reports.ReportScreen
@@ -78,6 +82,7 @@ import com.example.ecomonitorapp.ui.viewmodels.reports.ReportViewModel
 import com.example.ecomonitorapp.ui.viewmodels.violationCards.ViolationCardViewModel
 import kotlinx.coroutines.launch
 import com.example.ecomonitorapp.ui.screens.roleLabel
+import com.example.ecomonitorapp.ui.viewmodels.notification.NotificationViewModel
 
 // Модель раздела меню
 data class DrawerItem(val title: String, val icon: ImageVector, val route: String)
@@ -104,6 +109,12 @@ fun MainScreen(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"
+
+    val notificationsVm: NotificationViewModel =
+        viewModel(factory = NotificationViewModel.factory(LocalContext.current))
+    val unreadCount by notificationsVm.unreadCountFlow.collectAsStateWithLifecycle(0)
+
+    LaunchedEffect(Unit) { notificationsVm.observeUnread() }
 
     val title = when {
         currentRoute?.startsWith("account") == true -> "Личный кабинет"
@@ -224,6 +235,15 @@ fun MainScreen(
                                 contentDescription = if (currentRoute == "map") "Назад" else "Открыть меню"
                             )
                         }
+                    },
+                    actions = {
+                        IconButton(onClick = { navController.navigate("notifications") { launchSingleTop = true } }) {
+                            BadgedBox(badge = {
+                                if (unreadCount > 0) Badge { Text(unreadCount.toString()) }
+                            }) {
+                                Icon(Icons.Filled.Notifications, contentDescription = "Уведомления")
+                            }
+                        }
                     }
                 )
             }
@@ -261,6 +281,19 @@ fun MainScreen(
                     DocsScreen(
                         contentPadding = PaddingValues(0.dp),
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                composable("notifications") {
+                    NotificationScreen(
+                        vm = viewModel(factory = NotificationViewModel.factory(LocalContext.current)),
+                        onBack = { navController.popBackStack() },
+                        onOpenLink = { link ->
+                            when {
+                                link == "docs" -> navController.navigate("docs") { launchSingleTop = true }
+                                link.startsWith("violationCard/") -> navController.navigate(link)
+                                link.startsWith("report?") -> navController.navigate(link)
+                            }
+                        }
                     )
                 }
                 composable(

@@ -3,7 +3,11 @@ package com.example.ecomonitorapp.ui.viewmodels.auth
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ecomonitorapp.data.managers.SessionManager
+import com.example.ecomonitorapp.data.repositories.NotificationRepository
+import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.data.repositories.UserRepository
+import com.example.ecomonitorapp.models.NotificationType
 import com.example.ecomonitorapp.models.User
 import com.example.ecomonitorapp.models.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +38,14 @@ data class RegisterFieldErrors(
 // инициализация ViewModel и StateFlow
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = UserRepository(application.applicationContext)
+    private val notificationRepository = NotificationRepository(
+        application.applicationContext,
+        ReportRepository(
+            application.applicationContext,
+            SessionManager(application.applicationContext)
+        )
+    )
+
     private val _stateFlow = MutableStateFlow<AuthState>(AuthState.Idle)
     val stateFlow = _stateFlow.asStateFlow()
 
@@ -89,6 +101,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     role = parseRole(registeredUser.role)
                 )
                 _stateFlow.value = AuthState.Success(domainUser)
+                notificationRepository.notify(
+                    sendTo = domainUser.id,
+                    type = NotificationType.WELCOME,
+                    title = "Добро пожаловать!",
+                    message = "Вы успешно зарегистрированы. Ознакомьтесь с руководством пользователя.",
+                    link = "docs"
+                )
             } else {
                 _stateFlow.value = AuthState.Error("Не удалось зарегистрировать пользователя!")
             }
