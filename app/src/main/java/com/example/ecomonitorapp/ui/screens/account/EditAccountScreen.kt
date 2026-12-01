@@ -76,7 +76,9 @@ fun EditAccountScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("В личный кабинет") },
+                title = { Text("Назад") },
+                modifier = Modifier.height(48.dp),
+                windowInsets = WindowInsets(0.dp),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(

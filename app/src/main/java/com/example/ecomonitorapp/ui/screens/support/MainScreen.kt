@@ -120,7 +120,12 @@ fun MainScreen(
         currentRoute?.startsWith("account") == true -> "Личный кабинет"
         currentRoute?.startsWith("editAccount") == true -> "Редактирование"
         currentRoute == "map" -> "Карта города"
-        currentRoute?.startsWith("report") == true -> "Новое обращение"
+        currentRoute?.startsWith("report") == true -> {
+            val args = backStackEntry?.arguments
+            val reportId = args?.getLong("reportId", -1L) ?: -1L
+            val draftId  = args?.getLong("draftId", -1L)  ?: -1L
+            if (reportId != -1L || draftId != -1L) "Обращение" else "Новое обращение"
+        }
         currentRoute == "allReports" -> "Список обращений"
         currentRoute == "myReports" -> "Мои обращения"
         currentRoute == "allViolationCards" -> "Карточки нарушений"
@@ -403,6 +408,11 @@ fun MainScreen(
                         vm = vm,
                         userCity = userCity,
                         onBack = { navController.popBackStack() },
+                        onBackToHome = {
+                            if (!navController.popBackStack("home", inclusive = false)) {
+                                navController.popBackStack() // страховка, если home в стеке нет
+                            }
+                        },
                         onOpenCard = { cardId -> navController.navigate("violationCard/$cardId") },
                     )
                 }
@@ -435,6 +445,11 @@ fun MainScreen(
                         vm = vm,
                         userCity = userCity,
                         onBack = { navController.popBackStack() },
+                        onBackToHome = {
+                            if (!navController.popBackStack("home", inclusive = false)) {
+                                navController.popBackStack() // страховка, если home в стеке нет
+                            }
+                        },
                         onOpenCard = { cardId -> navController.navigate("violationCard/$cardId") },
                     )
                 }
