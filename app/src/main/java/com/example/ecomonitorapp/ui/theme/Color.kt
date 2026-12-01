@@ -20,6 +20,18 @@ val GreenSurface = Color(0xFFFCFDF7) // фон карточек
 val GreenSurfaceVariant = Color(0xFFDCE5DB) // обращения, местоположение
 val GreenOnSurfaceVariant = Color(0xFF414942) // текст
 
+// «Карта города» — светло-салатовый
+val CardMapContainer = Color(0xFFDDEFBE)
+val CardMapOn = Color(0xFF1E3208)
+
+// «Мои обращения» — оливково-салатовый
+val CardMyReportsContainer = Color(0xFFE3EABE)
+val CardMyReportsOn = Color(0xFF26290F)
+
+// «Обращения» (модератор) — тёплый жёлтый
+val CardAllReportsContainer = Color(0xFFFBEFC0)
+val CardAllReportsOn = Color(0xFF2E2600)
+
 //val Purple80 = Color(0xFFD0BCFF)
 //val PurpleGrey80 = Color(0xFFCCC2DC)
 //val Pink80 = Color(0xFFEFB8C8)

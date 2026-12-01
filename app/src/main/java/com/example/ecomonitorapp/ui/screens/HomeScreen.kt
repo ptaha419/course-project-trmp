@@ -29,13 +29,21 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ecomonitorapp.models.UserRole
+import com.example.ecomonitorapp.ui.theme.CardAllReportsContainer
+import com.example.ecomonitorapp.ui.theme.CardAllReportsOn
+import com.example.ecomonitorapp.ui.theme.CardMapContainer
+import com.example.ecomonitorapp.ui.theme.CardMapOn
+import com.example.ecomonitorapp.ui.theme.CardMyReportsContainer
+import com.example.ecomonitorapp.ui.theme.CardMyReportsOn
 
 @Composable
 fun HomeScreen(
@@ -67,15 +75,41 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+            ) {
+                val firstName = userName?.trim()
+                    ?.split(" ")
+                    ?.firstOrNull { it.isNotBlank() }
+                    ?: ""
+
+                Text(
+                    text = firstName?.let { "Здравствуйте, $it!" } ?: "Здравствуйте!",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             ActionCard(
                 title = "Карта города",
                 description = "Состояние экологии, точки мониторинга",
                 icon = Icons.Filled.Map,
                 onClick = onOpenMap,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                containerColor = CardMapContainer,
+                contentColor = CardMapOn
             )
 
             ActionCard(
@@ -83,7 +117,8 @@ fun HomeScreen(
                 description = "Просмотреть мои отправленные обращения",
                 icon = Icons.AutoMirrored.Filled.List,
                 onClick = onOpenMyReports,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                containerColor = CardMyReportsContainer,
+                contentColor = CardMyReportsOn
             )
 
             if (userRole == UserRole.MODERATOR) {
@@ -92,7 +127,8 @@ fun HomeScreen(
                     description = "Просмотреть все поступившие обращения",
                     icon = Icons.Filled.Layers,
                     onClick = onOpenListOfReports,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = CardAllReportsContainer,
+                    contentColor = CardAllReportsOn
                 )
             }
 
@@ -102,7 +138,8 @@ fun HomeScreen(
                     description = "Просмотреть созданные карточки нарушений",
                     icon = Icons.Filled.Folder,
                     onClick = onOpenListOfViolationCards,
-                    containerColor = MaterialTheme.colorScheme.errorContainer
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
 
@@ -127,12 +164,16 @@ private fun ActionCard(
     description: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    containerColor: Color
+    containerColor: Color,
+    contentColor: Color
 ) {
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -147,13 +188,13 @@ private fun ActionCard(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
+                    .background(contentColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = contentColor
                 )
             }
 
@@ -163,7 +204,7 @@ private fun ActionCard(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = contentColor.copy(alpha = 0.7f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -172,7 +213,7 @@ private fun ActionCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = LocalContentColor.current.copy(alpha = 0.4f)
+                tint = contentColor.copy(alpha = 0.4f)
             )
         }
     }
