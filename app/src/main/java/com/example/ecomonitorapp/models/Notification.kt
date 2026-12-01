@@ -10,7 +10,8 @@ enum class NotificationType(val displayName: String) {
     REPORT_STATUS_CHANGED("Изменение статуса обращения"),
     CARD_STATUS_CHANGED("Изменение карточки нарушения"),
     CARD_DOCUMENT_ATTACHED("К карточке прикреплён документ"),
-    CARD_SENT_TO_INSPECTOR("Новая карточка для инспектора")
+    CARD_SENT_TO_INSPECTOR("Новая карточка для инспектора"),
+    REPORT_FEEDBACK("Оценка устранения нарушения")
 }
 
 data class Notification(

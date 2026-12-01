@@ -12,6 +12,7 @@ import com.example.ecomonitorapp.data.repositories.NotificationRepository
 import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.models.NotificationType
 import com.example.ecomonitorapp.models.Report
+import com.example.ecomonitorapp.models.ReportFeedback
 import com.example.ecomonitorapp.models.ReportPriority
 import com.example.ecomonitorapp.models.ReportStatus
 import com.example.ecomonitorapp.models.UserRole
@@ -88,9 +89,23 @@ class ReportViewModel(
     private val _isModerator = MutableStateFlow(false)
     val isModerator: StateFlow<Boolean> = _isModerator.asStateFlow()
 
-
     private val _creatorName = MutableStateFlow<String?>(null)
     val creatorName: StateFlow<String?> = _creatorName.asStateFlow()
+
+    private val _rating = MutableStateFlow(0)
+    val rating: StateFlow<Int> = _rating.asStateFlow()
+
+    private val _feedbackText = MutableStateFlow("")
+    val feedbackText: StateFlow<String> = _feedbackText.asStateFlow()
+
+    private val _feedbackSaved = MutableStateFlow(false)
+    val feedbackSaved: StateFlow<Boolean> = _feedbackSaved.asStateFlow()
+
+    private val _isReportAuthor = MutableStateFlow(false)
+    val isReportAuthor: StateFlow<Boolean> = _isReportAuthor.asStateFlow()
+
+    private val _savedFeedback = MutableStateFlow<ReportFeedback?>(null)
+    val savedFeedback: StateFlow<ReportFeedback?> = _savedFeedback.asStateFlow()
 
     fun onViolationTypeChange(raw: String?) {
         _formFlow.update { it.copy(violationType = parseViolationType(raw)) }
@@ -112,6 +127,14 @@ class ReportViewModel(
         _formFlow.update { it.copy(photo = uri) }
     }
 
+    fun onRatingChange(value: Int) {
+        if (!_feedbackSaved.value) _rating.value = value
+    }
+
+    fun onFeedbackTextChange(value: String) {
+        if (!_feedbackSaved.value) _feedbackText.value = value
+    }
+
     fun showLocationPicker() { _pickerMode.value = LocationPickerMode.Choosing }
     fun dismissLocationPicker() { _pickerMode.value = LocationPickerMode.Hidden }
     fun startMapPick() { _pickerMode.value = LocationPickerMode.PickingOnMap }
@@ -130,11 +153,13 @@ class ReportViewModel(
         viewingReportId.value = id
         loadedReport.value = report
         _creatorName.value = repository.getCreatorName(id)
+        _isReportAuthor.value = report.reportedBy == repository.getCurrentUserId()
         onViolationTypeChange(report.violationType.name)
         onDescriptionChange(report.description)
         report.geoLoc?.let { geo -> onGeoLocChange(geo) }
         onPhotoChange(report.photo)
         _existingCardId.value = repository.getCardByReportId(id)?.id
+        loadFeedback(id)
     }
 
     fun reset() {
@@ -148,6 +173,8 @@ class ReportViewModel(
         _stateFlow.value = ReportState.Idle
         _existingCardId.value = null
         _pickerMode.value = LocationPickerMode.Hidden // сбрасываем пикер
+        _isReportAuthor.value = false
+        _savedFeedback.value = null
     }
 
     fun rejectReport(onSuccess: () -> Unit = {}) = viewModelScope.launch {
@@ -272,6 +299,55 @@ class ReportViewModel(
         _draftSaved.value = false
     }
 
+    // подгрузка существующего отзыва при открытии обращения
+    private fun loadFeedback(reportId: Long) = viewModelScope.launch {
+        _savedFeedback.value = null
+        _feedbackSaved.value = false
+        _rating.value = 0
+        _feedbackText.value = ""
+        val fb = repository.getFeedbackByReportId(reportId) ?: return@launch
+        _savedFeedback.value = ReportFeedback(
+            id = fb.id, reportId = fb.reportId,
+            rating = fb.rating, comment = fb.comment, createdAt = fb.createdAt,
+        )
+        _rating.value = fb.rating
+        _feedbackText.value = fb.comment.orEmpty()
+        _feedbackSaved.value = true
+    }
+
+    fun saveFeedback() = viewModelScope.launch {
+        val reportId = viewingReportId.value ?: return@launch
+        val ratingValue = _rating.value
+        if (ratingValue !in 1..5 || _feedbackSaved.value) return@launch
+
+        val ok = repository.saveFeedback(reportId, ratingValue, _feedbackText.value)
+        if (!ok) return@launch
+
+        _feedbackSaved.value = true
+
+        // уведомление ответственным
+        val card = repository.getCardByReportId(reportId) ?: return@launch
+        val stars = "★".repeat(ratingValue) + "☆".repeat(5 - ratingValue)
+        val message = "Получен новый отзыв на обращение № $reportId: оценка $ratingValue/5 ($stars)." +
+                if (_feedbackText.value.isNotBlank()) " Комментарий: «${_feedbackText.value}»" else ""
+
+        notificationRepository.notify(
+            sendTo = card.verifiedBy,
+            type = NotificationType.REPORT_FEEDBACK,
+            title = "Новая оценка выполненного обращения",
+            message = message,
+            link = "report?reportId=$reportId"
+        )
+        card.inspectedBy?.let { inspectorId ->
+            notificationRepository.notify(
+                sendTo = inspectorId,
+                type = NotificationType.REPORT_FEEDBACK,
+                title = "Новая оценка выполненного обращения",
+                message = message,
+                link = "report?reportId=$reportId"
+            )
+        }
+    }
 
     companion object {
         fun factory(context: Context) = viewModelFactory {

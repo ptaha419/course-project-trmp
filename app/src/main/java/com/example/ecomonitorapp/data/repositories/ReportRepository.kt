@@ -3,10 +3,12 @@ package com.example.ecomonitorapp.data.repositories
 import android.content.Context
 import android.util.Log
 import com.example.ecomonitorapp.data.dao.ReportDao
+import com.example.ecomonitorapp.data.dao.ReportFeedbackDao
 import com.example.ecomonitorapp.data.dao.UserDao
 import com.example.ecomonitorapp.data.dao.ViolationCardDao
 import com.example.ecomonitorapp.data.db.DbProvider
 import com.example.ecomonitorapp.data.entities.ReportEntity
+import com.example.ecomonitorapp.data.entities.ReportFeedbackEntity
 import com.example.ecomonitorapp.data.entities.ViolationCardEntity
 import com.example.ecomonitorapp.data.managers.GeoLoc
 import com.example.ecomonitorapp.data.managers.SessionManager
@@ -34,6 +36,7 @@ class ReportRepository(private val context: Context,
     private val dao: ReportDao = DbProvider.getDatabase(context).reportDao()
     private val userDao: UserDao = DbProvider.getDatabase(context).userDao()
     private val violationCardDao: ViolationCardDao = DbProvider.getDatabase(context).violationCardDao()
+    private val reportFeedbackDao: ReportFeedbackDao = DbProvider.getDatabase(context).reportFeedbackDao()
 
     suspend fun createReport(
         violationType: ViolationType,
@@ -201,4 +204,18 @@ class ReportRepository(private val context: Context,
 
     suspend fun getCardByReportId(reportId: Long): ViolationCard? =
         violationCardDao.getByReportId(reportId)?.toDomain()
+
+
+    suspend fun saveFeedback(reportId: Long, rating: Int, comment: String): Boolean = try {
+        reportFeedbackDao.insert(
+            ReportFeedbackEntity(reportId = reportId, rating = rating, comment = comment.trim())
+        )
+        true
+    } catch (e: Exception) {
+        e.printStackTrace()
+        false
+    }
+
+    suspend fun getFeedbackByReportId(reportId: Long): ReportFeedbackEntity? =
+        reportFeedbackDao.getByReportId(reportId)
 }

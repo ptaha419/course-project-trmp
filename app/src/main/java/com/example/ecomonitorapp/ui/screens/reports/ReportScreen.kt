@@ -37,8 +37,11 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -504,6 +507,34 @@ private fun ReportForm(
                     }
                 }
             }
+
+            val reportStatus = report?.status
+            if (reportStatus == ReportStatus.DONE) {
+                val isAuthor by vm.isReportAuthor.collectAsStateWithLifecycle()
+                val fb by vm.savedFeedback.collectAsStateWithLifecycle()
+                when {
+                    isAuthor -> {
+                        val rating by vm.rating.collectAsStateWithLifecycle()
+                        val feedbackText by vm.feedbackText.collectAsStateWithLifecycle()
+                        val feedbackSaved by vm.feedbackSaved.collectAsStateWithLifecycle()
+                        RatingSection(
+                            rating = rating,
+                            onRatingChange = vm::onRatingChange,
+                            comment = feedbackText,
+                            onCommentChange = vm::onFeedbackTextChange,
+                            saved = feedbackSaved,
+                            onSave = vm::saveFeedback,
+                        )
+                    }
+                    // чужое обращение с отзывом - только констатация
+                    fb != null -> {
+                        val saved = fb
+                        FeedbackView(rating = saved?.rating ?: 0, comment = saved?.comment)
+                    }
+                    // чужое обращение без отзыва
+                    else -> Unit
+                }
+            }
         }
 
         when (pickerMode) {
@@ -542,6 +573,81 @@ private fun SectionCard(
                 color = MaterialTheme.colorScheme.primary,
             )
             content()
+        }
+    }
+}
+
+@Composable
+private fun RatingSection(
+    rating: Int,
+    onRatingChange: (Int) -> Unit,
+    comment: String,
+    onCommentChange: (String) -> Unit,
+    saved: Boolean,
+    onSave: () -> Unit,
+) {
+    SectionCard("Оценка работы") {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(5) { index ->
+                val filled = index < rating
+                IconButton(onClick = { if (!saved) onRatingChange(index + 1) }) {
+                    Icon(
+                        imageVector = if (filled) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = "Оценка ${index + 1}",
+                        // заполненные звёзды - цветом, пустые - контуром
+                        tint = if (filled) Color(0xFFFFC107)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (saved) {
+            Text(
+                text = "Спасибо за отзыв!",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (comment.isNotBlank()) {
+                Text(text = comment, style = MaterialTheme.typography.bodyMedium)
+            }
+        } else {
+            OutlinedTextField(
+                value = comment,
+                onValueChange = onCommentChange,
+                label = { Text("Ваш отзыв о работе по обращению") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = onSave,
+                enabled = rating > 0,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Сохранить отзыв")
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedbackView(rating: Int, comment: String?) {
+    SectionCard("Оценка работы") {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(5) { index ->
+                Icon(
+                    imageVector = if (index < rating) Icons.Rounded.Star
+                    else Icons.Rounded.StarBorder,
+                    contentDescription = null,
+                    tint = if (index < rating) Color(0xFFFFC107)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (!comment.isNullOrBlank()) {
+            Text(text = comment, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
