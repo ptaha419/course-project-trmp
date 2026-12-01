@@ -24,13 +24,13 @@ val GreenOnSurfaceVariant = Color(0xFF414942) // текст
 val CardMapContainer = Color(0xFFDDEFBE)
 val CardMapOn = Color(0xFF1E3208)
 
-// «Мои обращения» — оливково-салатовый
-val CardMyReportsContainer = Color(0xFFE3EABE)
-val CardMyReportsOn = Color(0xFF26290F)
+// «Мои обращения» — тёплый светло-жёлтый
+val CardMyReportsContainer = Color(0xFFFBEFC0)
+val CardMyReportsOn = Color(0xFF2E2600)
 
-// «Обращения» (модератор) — тёплый жёлтый
-val CardAllReportsContainer = Color(0xFFFBEFC0)
-val CardAllReportsOn = Color(0xFF2E2600)
+// «Обращения» (модератор) — светло-бирюзовый
+val CardAllReportsContainer = Color(0xFFBEE8EF)
+val CardAllReportsOn = Color(0xFF051F24)
 
 //val Purple80 = Color(0xFFD0BCFF)
 //val PurpleGrey80 = Color(0xFFCCC2DC)
