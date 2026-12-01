@@ -153,15 +153,6 @@ fun RegisterForm(
 
     AuthContainer(title = "Регистрация") {
         AuthTextField(
-            value = email,
-            onValueChange = { email = it; vm.clearError("email") },
-            label = "Email",
-            icon = Icons.Filled.Email,
-            keyboardType = KeyboardType.Email,
-            isError = errors.email != null || (submitted && !emailValid),
-            errorMessage = errors.email ?: "Введите корректный email"
-        )
-        AuthTextField(
             value = firstName,
             onValueChange = { firstName = it },
             label = "Имя",
@@ -204,13 +195,20 @@ fun RegisterForm(
             isError = errors.passport != null || (submitted && !passportValid),
             errorMessage = errors.passport ?: "Введите 10 цифр"
         )
-
         CityDropdown(
             value = city,
             onValueChange = { city = it },
             cities = cities
         )
-
+        AuthTextField(
+            value = email,
+            onValueChange = { email = it; vm.clearError("email") },
+            label = "Email",
+            icon = Icons.Filled.Email,
+            keyboardType = KeyboardType.Email,
+            isError = errors.email != null || (submitted && !emailValid),
+            errorMessage = errors.email ?: "Введите корректный email"
+        )
         AuthTextField(
             value = password,
             onValueChange = { password = it },
