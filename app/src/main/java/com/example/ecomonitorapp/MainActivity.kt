@@ -44,9 +44,11 @@ class MainActivity : ComponentActivity() {
                     val reportRepository =
                         ReportRepository(applicationContext, SessionManager(applicationContext))
 
+                    val startDestination =
+                        if (userRepository.getCurrentUserId() != -1L) "main" else "login"
                     NavHost(
                         navController = navController,
-                        startDestination = "login", // первый экран при запуске
+                        startDestination = startDestination, // первый экран при запуске
                         modifier = Modifier
                             .padding(innerPadding)
                             .consumeWindowInsets(innerPadding)
