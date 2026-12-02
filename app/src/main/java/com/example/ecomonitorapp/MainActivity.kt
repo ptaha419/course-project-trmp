@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
+import androidx.navigation.NavHostController
 import com.example.ecomonitorapp.ui.theme.EcoMonitorAppTheme
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -25,6 +26,10 @@ import com.example.ecomonitorapp.ui.screens.support.MainScreen
 import org.osmdroid.config.Configuration
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        @Volatile
+        var navControllerForTests: NavHostController? = null
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         // инициализация конфигурации osmdroid
         val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)

@@ -1,7 +1,12 @@
 package com.example.ecomonitorapp
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
@@ -21,14 +26,37 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.ecomonitorapp.data.db.DbProvider
+import com.example.ecomonitorapp.data.entities.UserEntity
+import com.example.ecomonitorapp.data.managers.GeoLoc
+import com.example.ecomonitorapp.data.managers.SessionManager
+import com.example.ecomonitorapp.data.repositories.NotificationRepository
+import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.data.repositories.UserRepository
+import com.example.ecomonitorapp.data.repositories.ViolationCardRepository
+import com.example.ecomonitorapp.models.ReportPriority
+import com.example.ecomonitorapp.models.ReportStatus
+import com.example.ecomonitorapp.models.User
+import com.example.ecomonitorapp.models.UserRole
+import com.example.ecomonitorapp.models.ViolationStatus
+import com.example.ecomonitorapp.models.ViolationType
+import com.example.ecomonitorapp.ui.viewmodels.violationCards.ViolationCardViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 
 import org.junit.Test
 import org.junit.runner.RunWith
 
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
+import java.io.File
 import java.security.MessageDigest
 
 /**
@@ -130,6 +158,142 @@ abstract class BaseAuthTest {
             .digest(s.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
+}
+
+abstract class BaseViolationCardTest : BaseAuthTest() {
+    protected val session get() = SessionManager(context)
+    protected val reportRepo get() = ReportRepository(context, session)
+    protected val cardRepo get() = ViolationCardRepository(context, reportRepo, session)
+
+    private var seq = 0L
+    private val uniq get() = "${ts}_${seq++}"
+    private val digits get() = (ts % 1_000_000_000L).toString().padStart(9, '0') + (seq % 10)
+
+    protected data class Seed(
+        val moderatorEmail: String,
+        val moderatorId: Long,
+        val inspectorId: Long,
+        val reportId: Long,
+        val cardId: Long,
+    )
+
+    protected fun registerUser(lastName: String): UserEntity = runBlocking {
+        // registerUser сам сохраняет сессию на нового пользователя
+        UserRepository(context).registerUser(
+            email = "u$uniq@ecomonitor.dev",
+            firstName = "Иван",
+            middleName = null,
+            lastName = lastName,
+            phoneNumber = "8$digits", // 11 цифр
+            passport = digits, // 10 цифр
+            city = "Москва",
+            passwordHash = sha256("Password123"),
+        )!!
+    }
+
+    private fun setRole(userId: Long, role: UserRole) = runBlocking {
+        val repo = UserRepository(context)
+        val user = repo.getUserById(userId) ?: error("Пользователь $userId не найден в БД")
+        check(repo.updateUser(user.copy(role = role.name))) { "Не удалось назначить роль $role" }
+    }
+
+    protected fun makeModerator(userId: Long) = setRole(userId, UserRole.MODERATOR)
+    protected fun makeInspector(userId: Long) = setRole(userId, UserRole.INSPECTOR)
+
+    protected fun seedCard(photoPath: String? = null): Seed {
+        val moderator = registerUser("Иванов")
+        val inspector = registerUser("Инспекторов")
+        makeModerator(moderator.id!!)
+        makeInspector(inspector.id!!)
+
+        // registerUser(inspector) перезаписал сессию - возвращаем модератора
+        runBlocking { UserRepository(context).saveCurrentUserId(moderator.id!!) }
+
+        val reportId = runBlocking {
+            reportRepo.createReport(
+                violationType = ViolationType.UNAUTHORIZED_DUMP,
+                description = "Свалка у дома, мусор выгружают регулярно",
+                geoLoc = GeoLoc(latitude = 55.751244, longitude = 37.618423),
+                photo = photoPath,
+                reportPriority = ReportPriority.HIGH,
+            )!!.id!!
+        }
+        val cardId = runBlocking {
+            reportRepo.createViolationCard(reportId = reportId, userId = moderator.id!!)!!
+        }
+        return Seed(moderator.email, moderator.id!!, inspector.id!!, reportId, cardId)
+    }
+
+    protected fun createPhotoFile(): String {
+        val bmp = Bitmap.createBitmap(120, 90, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(Color.RED)
+        val file = File(context.cacheDir, "photo_$uniq.jpg")
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        return file.absolutePath
+    }
+
+    // Вход и навигация
+    protected fun relaunchApp() {
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+    }
+
+    // одна карточка - один вход, сессию модератора seedCard уже записал
+    protected fun loginAsModeratorAndOpen(seed: Seed = seedCard()) {
+        relaunchApp()
+        openCard(seed.cardId)
+    }
+
+    protected fun authorizeWithoutLogin(userId: Long) {
+        runBlocking { UserRepository(context).saveCurrentUserId(userId) }
+        relaunchApp()
+    }
+
+    protected fun openCard(cardId: Long, expectHeader: Boolean = true) {
+        compose.waitForIdle()
+
+        fun tryNavigate(): Boolean {
+            var ok = false
+            compose.runOnIdle {
+                MainActivity.navControllerForTests?.let { c ->
+                    runCatching { c.navigate("violationCard/$cardId") }
+                        .onSuccess { ok = true }
+                }
+            }
+            return ok
+        }
+
+        if (!tryNavigate()) {
+            compose.waitForIdle()
+            tryNavigate()
+        }
+
+        if (expectHeader) waitCardHeader()
+        compose.waitForIdle()
+    }
+
+    protected fun waitCardHeader() {
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Карточка №", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    protected fun statusNameOf(value: Any?): String = when (value) {
+        is ReportStatus -> value.name
+        else -> value.toString()
+    }
+
+    // Статусы
+    protected fun changeStatus(current: ViolationStatus, target: ViolationStatus) {
+        compose.onNodeWithText(current.displayName)
+            .performScrollTo()
+            .performClick() // открываем меню статусов
+        compose.waitForIdle()
+        compose.onNodeWithText(target.displayName).performClick()
+        waitUntilGone(current.displayName)
+        waitUntilShown(target.displayName)
+    }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -448,5 +612,131 @@ class ReportFlowTest : BaseAuthTest() {
         // а кнопка становится «Изменить»
         waitUntilGone("Не указано")
         compose.onNodeWithText("Изменить").performScrollTo().assertIsDisplayed()
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class ViolationCardFlowTest : BaseViolationCardTest() {
+    // Подготовка
+    @Test
+    fun card_loads_showsHeaderStatusAndSections() {
+        loginAsModeratorAndOpen()
+        compose.onAllNodesWithText("Карточка №", substring = true)[0].assertIsDisplayed()
+        compose.onAllNodesWithText("Обращение №", substring = true)[0].assertIsDisplayed()
+        waitUntilShown("На рассмотрении")
+        waitUntilShown("Тип нарушения")
+        waitUntilShown("Приоритет")
+        waitUntilShown("Проверивший модератор")
+        // местоположение задано координатами (seedCard передаёт GeoLoc)
+        waitUntilShown("Фото не прикреплено")
+        waitUntilShown("Не прикреплён")
+    }
+
+    // Права модератора
+    @Test
+    fun card_moderator_seesSendToInspectorButton_onlyWhenUnderConsideration() {
+        loginAsModeratorAndOpen()
+        waitUntilShown("Направить инспектору")
+        // кнопка отсутствует, если статус уже не «На рассмотрении» - проверяется ниже
+    }
+
+    @Test
+    fun card_moderator_sendToInspector_changesStatusToSent() {
+        val seed = seedCard()
+        loginAsModeratorAndOpen(seed)
+        waitUntilShown("Направить инспектору")
+        compose.onNodeWithText("Направить инспектору").performClick()
+        waitUntilGone("Направить инспектору")
+        waitUntilShown("Отправлено инспектору")
+        val card = runBlocking { reportRepo.getViolationCardById(seed.cardId) }!!
+        assertEquals(ViolationStatus.SENT_TO_INSPECTOR, card.status)
+    }
+
+    @Test
+    fun card_moderator_cannotChangeStatus() {
+        loginAsModeratorAndOpen()
+        compose.onNodeWithText(ViolationStatus.UNDER_CONSIDERATION.displayName)
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        // меню статусов у модератора не открывается
+        compose.onAllNodesWithText("Назначен инспектор").assertCountEquals(0)
+        compose.onAllNodesWithText("В процессе ликвидации").assertCountEquals(0)
+        compose.onAllNodesWithText("Ликвидировано").assertCountEquals(0)
+    }
+
+    @Test
+    fun card_moderator_documentsLocked_showsNotAttached() {
+        loginAsModeratorAndOpen()
+        waitUntilShown("Не прикреплён")
+        compose.onAllNodesWithText("Прикрепить").assertCountEquals(0)
+        compose.onAllNodesWithText("Заменить").assertCountEquals(0)
+        // инспекторская подсказка модератору не видна
+        compose.onAllNodesWithText("Станет доступен после смены статуса")
+            .assertCountEquals(0)
+    }
+
+    // Права инспектора
+    @Test
+    fun card_inspector_appointsInspector_showsRowAndDocButtons() {
+        val seed = seedCard()
+        authorizeWithoutLogin(seed.inspectorId)
+        openCard(seed.cardId)
+        compose.onAllNodesWithText("Направить инспектору").assertCountEquals(0)
+        changeStatus(ViolationStatus.UNDER_CONSIDERATION, ViolationStatus.INSPECTOR_APPOINTED)
+        waitUntilShown("Назначенный инспектор")
+        // протокол осмотра доступен, протокол ликвидации - ещё нет
+        waitUntilShown("Прикрепить")
+        waitUntilShown("Будет доступен в статусе «В процессе ликвидации»")
+    }
+
+    @Test
+    fun card_inspector_fullLiquidationFlow_reportBecomesDone_andEditingLocked() {
+        val seed = seedCard()
+        authorizeWithoutLogin(seed.inspectorId)
+        openCard(seed.cardId)
+        changeStatus(ViolationStatus.UNDER_CONSIDERATION, ViolationStatus.INSPECTOR_APPOINTED)
+        changeStatus(ViolationStatus.INSPECTOR_APPOINTED, ViolationStatus.LIQUIDATION_PROCESS)
+        changeStatus(ViolationStatus.LIQUIDATION_PROCESS, ViolationStatus.LIQUIDATED)
+        waitUntilShown("Ликвидировано")
+        // редактирование заблокировано
+        compose.onAllNodesWithText("Прикрепить").assertCountEquals(0)
+        compose.onAllNodesWithText("Заменить").assertCountEquals(0)
+        // меню статусов больше не открывается
+        compose.onNodeWithText("Ликвидировано").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Назначен инспектор").assertCountEquals(0)
+        // отчёт автоматически переведён в DONE
+        val report = runBlocking { reportRepo.getReportById(seed.reportId) }!!
+        assertEquals(ReportStatus.DONE, report.status)
+    }
+
+    // Ошибки и фото
+    @Test
+    fun card_unknownId_showsError() {
+        authorizeWithoutLogin(seedCard().moderatorId)
+        openCard(999_999, expectHeader = false)
+        waitUntilShown("Карточка не найдена")
+    }
+
+    @Test
+    fun card_photoTap_opensFullViewer_andCloses() {
+        val photo = createPhotoFile()
+        val seed = seedCard(photoPath = photo)
+        loginAsModeratorAndOpen(seed)
+
+        compose.onNodeWithContentDescription(
+            "Фото нарушения",
+            substring = true,
+            useUnmergedTree = true,
+        ).performScrollTo().performClick()
+
+        compose.onNodeWithContentDescription("Просмотр фото", substring = true)
+            .assertIsDisplayed()
+        compose.onNodeWithContentDescription("Закрыть", substring = true)
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Просмотр фото", substring = true)
+            .assertDoesNotExist()
     }
 }
