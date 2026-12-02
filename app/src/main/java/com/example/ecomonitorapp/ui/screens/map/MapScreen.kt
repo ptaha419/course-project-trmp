@@ -43,6 +43,7 @@ import com.example.ecomonitorapp.data.repositories.ReportRepository
 import com.example.ecomonitorapp.models.CityRepository
 import com.example.ecomonitorapp.models.MapPoint
 import com.example.ecomonitorapp.models.ReportPriority
+import com.example.ecomonitorapp.models.ReportStatus
 import com.example.ecomonitorapp.models.ViolationStatus
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
@@ -51,8 +52,8 @@ import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 
 enum class MarkerGroup(val displayName: String, val color: Color) {
-    NEW("Новое обращение", Color(0xFFFFFFFF)),
-    LIQUIDATED("Ликвидировано", Color(0xFF616161)),
+    NEW("Новое обращение", Color(0xFF616161)),
+    LIQUIDATED("Ликвидировано", Color(0xFF00BCD4)),
     HIGH("Высокий приоритет", Color(0xFFD32F2F)),
     MEDIUM("Средний приоритет", Color(0xFFF57C00)),
     LOW("Низкий приоритет", Color(0xFF388E3C))
@@ -80,6 +81,10 @@ fun MapScreen(
 
     val points by repository.observeMapPoints()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    // отклонённые обращения на карте не показываем вовсе
+    val mapPoints = remember(points) {
+        points.filter { it.reportStatus != ReportStatus.REJECTED }
+    }
 
     var selectedGroups by remember { mutableStateOf(MarkerGroup.entries.toSet()) }
 
@@ -135,8 +140,8 @@ fun MapScreen(
     // перестраиваем маркеры при изменении данных
     val clickCallback by rememberUpdatedState(onCardClick)
     // пересоздание маркеров по отфильтрованному списку
-    val visiblePoints = remember(points, selectedGroups) {
-        points.filter { markerGroup(it) in selectedGroups }
+    val visiblePoints = remember(mapPoints, selectedGroups) {
+        mapPoints.filter { markerGroup(it) in selectedGroups }
     }
     LaunchedEffect(visiblePoints) {
         map.overlays.removeAll { it is Marker }
@@ -175,8 +180,8 @@ fun MapScreen(
         }
     }
 
-    val counts by remember(points) {
-        derivedStateOf { points.groupingBy { markerGroup(it) }.eachCount() }
+    val counts by remember(mapPoints) {
+        derivedStateOf { mapPoints.groupingBy { markerGroup(it) }.eachCount() }
     }
 
     Box(modifier = modifier.fillMaxSize()) {

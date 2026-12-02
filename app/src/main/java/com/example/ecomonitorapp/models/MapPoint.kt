@@ -8,4 +8,5 @@ data class MapPoint(
     val reportPriority: ReportPriority,
     val cardId: Long?,
     val cardStatus: ViolationStatus?,
+    val reportStatus: ReportStatus?
 )

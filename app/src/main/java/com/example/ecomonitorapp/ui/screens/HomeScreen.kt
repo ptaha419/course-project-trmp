@@ -89,7 +89,7 @@ fun HomeScreen(
                             )
                         )
                     )
-                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 20.dp)
             ) {
                 val firstName = userName?.trim()
                     ?.split(" ")
@@ -155,7 +155,7 @@ fun HomeScreen(
 fun roleLabel(role: UserRole): String = when (role) {
     UserRole.MODERATOR -> "Модератор"
     UserRole.INSPECTOR -> "Инспектор"
-    else -> "Пользователь"
+    else -> "Заявитель"
 }
 
 @Composable
